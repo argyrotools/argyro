@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-noyzcCTpxxs9t01iXN7Q3SnEIgWCvuKL0j3qYMjP17w='; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Argyro sandbox</title>
+<script>
+// Runs one built tool in a Worker: no DOM, no wallet, no network (connect-src 'none', inherited by the worker).
+// Its data comes from the parent page's data kit over the MessagePort the parent hands over with the code.
+var started = false
+addEventListener('message', function (e) {
+  var d = e.data
+  if (started || e.source !== parent || !d || d.type !== 'argyro:start' || typeof d.code !== 'string' || !e.ports[0]) return
+  started = true
+  var w = new Worker(URL.createObjectURL(new Blob([d.code], { type: 'text/javascript' })))
+  w.postMessage({ type: 'argyro:port' }, [e.ports[0]])
+})
+</script>

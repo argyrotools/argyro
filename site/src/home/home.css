@@ -1,0 +1,1153 @@
+/* The home: one screen, four chapters. Classes start with home-. Tokens from tokens.css; the shared primitives
+   (.btn, .pill, .chip, .num) and the hero's plate field are reused as they are. The frame is drawn at 1440x900
+   (390x844 on phones) and zoomed to the screen by Home.tsx, so the px below are frame px.
+   Motion is transform and opacity only. */
+
+html.home-on,
+html.home-on body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.home {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  isolation: isolate;
+  touch-action: pan-x pinch-zoom;
+}
+
+/* ---------- The backdrop: a far row under the top bar, a near row on the floor above the strip ---------- */
+
+.home-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* Inside the zoomed frame, so its rows keep their place against the stage at every window size. */
+.home-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* The backdrop fades out at the frame's sides, so a plate cut by the edge never ends in half a word. On the frame,
+     not the rows: a row's sideways move never carries its fade in from the edge. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, transparent 40px, #000 176px, #000 calc(100% - 176px), transparent calc(100% - 40px));
+  mask-image: linear-gradient(90deg, transparent 0, transparent 40px, #000 176px, #000 calc(100% - 176px), transparent calc(100% - 40px));
+}
+
+.home-back-row {
+  position: absolute;
+  transition: transform 1200ms var(--ease-in-out);
+}
+
+/* The backdrop's glass holds a little of the light; one plate a row glows, half lit. */
+.home-back .hero-lit {
+  opacity: 0.1;
+}
+
+.home-back .hero-slot[data-glow] .hero-lit {
+  opacity: 0.38;
+}
+
+/* Far row: hangs from the top, the ground closing over it under the top bar. */
+.home-back-row.is-far {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 330px;
+  opacity: 0.8;
+}
+
+.home-back-row.is-far .hero-stage {
+  top: 0;
+  bottom: auto;
+  transform-origin: 0 0;
+}
+
+.home-back-row.is-far::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--ground) 0, var(--ground) 24px, rgba(5, 5, 5, 0) 80px);
+}
+
+/* Near row: whole plates standing on the strip's top line, between the stage and the strip; the ground closes over
+   their thickness at the line. */
+.home-back-row.is-near {
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 240px;
+}
+
+.home-back-row.is-near::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--ground) 0, var(--ground) 86px, rgba(5, 5, 5, 0) 98px);
+}
+
+/* Each chapter moves the field to a new spot; the near row moves further than the far one (parallax). The near row
+   never goes more than about 44px left of its home: past that, Chrome stops painting the right end of the tilted plate
+   cut by the frame's left edge (a dark wedge over its face). */
+.home-back-row.is-far[data-ch='1'] {
+  transform: translate3d(-18px, 0, 0);
+}
+
+.home-back-row.is-far[data-ch='2'] {
+  transform: translate3d(36px, 0, 0);
+}
+
+.home-back-row.is-far[data-ch='3'] {
+  transform: translate3d(-20px, 0, 0);
+}
+
+.home-back-row.is-near[data-ch='1'] {
+  transform: translate3d(-40px, 0, 0);
+}
+
+.home-back-row.is-near[data-ch='2'] {
+  transform: translate3d(80px, 0, 0);
+}
+
+.home-back-row.is-near[data-ch='3'] {
+  transform: translate3d(-44px, 0, 0);
+}
+
+/* No velvet on the backdrop: its texture would end on the rows' hard box edges. */
+.home-back .hero-plane::before {
+  display: none;
+}
+
+.home .hero-field {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  order: 0;
+}
+
+.home .hero-field::after {
+  display: none;
+}
+
+.home-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---------- The frame ---------- */
+
+.home-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 88px;
+  padding: 0 56px;
+}
+
+.home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: var(--w-head);
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.home-brand:hover {
+  color: var(--text);
+}
+
+.home-top-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+
+.home-top .home-icon {
+  width: 40px;
+  padding: 0;
+}
+
+/* The chapter index, left middle, and its counter. */
+.home-side {
+  position: absolute;
+  left: 56px;
+  top: 50%;
+  z-index: 4;
+  transform: translateY(-50%);
+}
+
+.home-index {
+  display: grid;
+  gap: 2px;
+}
+
+.home-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: var(--w-ui);
+  color: var(--text-3);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.home-tab:hover {
+  color: var(--text-2);
+}
+
+.home-tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.home-tab-mark {
+  width: 22px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-4);
+  transform: scaleX(0.5);
+  transform-origin: 0 50%;
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.home-tab[aria-selected='true'] .home-tab-mark {
+  background: var(--magenta);
+  transform: none;
+}
+
+.home-tab-n {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-4);
+}
+
+.home-tab[aria-selected='true'] .home-tab-n {
+  color: var(--text-3);
+}
+
+.home-counter {
+  margin-top: 22px;
+  padding-left: 34px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+/* ---------- The stage and its four chapters ---------- */
+
+.home-stage {
+  position: absolute;
+  top: 88px;
+  bottom: 132px;
+  left: 264px;
+  right: 56px;
+}
+
+.home-pane {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.home-pane.is-on,
+.home-pane[data-leaving] {
+  visibility: visible;
+}
+
+.home-ch {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+}
+
+.home-lockup {
+  --g: 92px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.home-glyph {
+  position: relative;
+  flex: none;
+  width: calc(var(--g) * 0.869);
+  height: var(--g);
+}
+
+.home-glyph img {
+  position: absolute;
+  left: calc(var(--g) * -0.4018);
+  top: calc(var(--g) * -0.3279);
+  width: calc(var(--g) * 1.679);
+  max-width: none;
+  height: auto;
+  filter: url(#home-key);
+}
+
+/* A one-shot light across the glass A as the first tool switches on: a band of white seen only through the A's own
+   light (a luminance mask of the same picture), added to it. Browsers without luminance masks skip it. */
+.home-glyph-sheen {
+  display: none;
+}
+
+@supports (mask-mode: luminance) {
+  .home-glyph-sheen {
+    position: absolute;
+    left: calc(var(--g) * -0.4018);
+    top: calc(var(--g) * -0.3279);
+    display: block;
+    width: calc(var(--g) * 1.679);
+    aspect-ratio: 1;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: plus-lighter;
+    mask: url(/brand/logo-1024.webp) center / 100% 100% no-repeat luminance;
+  }
+
+  .home-glyph-sheen i {
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 34%;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 246, 255, 0.95) 50%, rgba(255, 255, 255, 0) 100%);
+    transform: translateX(-160%) skewX(-18deg);
+  }
+}
+
+.home-wordmark {
+  font-size: 84px;
+  font-weight: var(--w-head);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.home-h {
+  font-size: 46px;
+  font-weight: var(--w-head);
+  line-height: 1.08;
+  letter-spacing: -0.026em;
+  color: var(--text);
+}
+
+.home-accent {
+  font-style: normal;
+  color: var(--magenta);
+}
+
+.home-sub {
+  max-width: 500px;
+  margin-top: var(--sp-20);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.home-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-12);
+  margin-top: var(--sp-32);
+}
+
+.home-btn {
+  position: relative;
+}
+
+.home-btn-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(252, 228, 254, 0.18);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-row .home-soon-pill {
+  height: var(--control-h);
+  padding: 0 var(--sp-16);
+  border-radius: var(--r-control);
+  font-size: var(--fs-small);
+}
+
+/* 01 Ask: centred like a title page, the live shelf on the right. */
+.home-ch-ask {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  column-gap: 56px;
+}
+
+.home-ask {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 760px;
+  max-width: 100%;
+}
+
+.home-ask .home-h {
+  margin-top: 30px;
+  font-size: 50px;
+  white-space: nowrap;
+}
+
+.home-ask .hero-input-hero {
+  margin-top: 30px;
+}
+
+.home-ask .home-row {
+  margin-top: 26px;
+}
+
+.home-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 var(--sp-12);
+  border: 0;
+  background: none;
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.home-next .num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.home-next:hover {
+  color: var(--text-2);
+}
+
+.home-shelf {
+  display: grid;
+  gap: var(--sp-12);
+}
+
+.home-shelf-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-2);
+  text-shadow: 0 0 6px var(--ground), 0 0 14px var(--ground); /* the backdrop's far row can pass behind it */
+}
+
+.home-shelf-field {
+  position: relative;
+  width: 300px;
+  height: 530px;
+  margin-top: -20px; /* the plane's tilt sets the first plate lower than its slot */
+}
+
+.home-shelf-field .hero-field,
+.home-cluster .hero-field {
+  overflow: visible;
+}
+
+/* The velvet belongs to the big field behind; on a small group its edge would show. */
+.home-ch .hero-plane::before {
+  display: none;
+}
+
+/* 02-04: the live object left, the words right. */
+.home-ch-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 64px;
+}
+
+.home-obj {
+  justify-self: center;
+}
+
+.home-text {
+  justify-self: start;
+  max-width: 560px;
+}
+
+.home-text .home-h {
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.home-cluster {
+  position: relative;
+  width: 520px;
+  height: 470px;
+}
+
+/* 03: the real file. */
+.home-file {
+  width: min(600px, 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-panel);
+  background: var(--surface-1);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+
+.home-file-head,
+.home-file-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  height: 44px;
+  padding: 0 var(--sp-16);
+  font-size: var(--fs-micro);
+}
+
+.home-file-head {
+  border-bottom: 1px solid var(--line);
+}
+
+/* the line count arrives with the file: its room is kept so the licence pill never moves */
+.home-file-head .meta {
+  min-width: 9ch;
+  text-align: right;
+}
+
+.home-file-foot {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+
+.home-file-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A window of sixteen rows (twelve on a phone), reserved before the file arrives so nothing shifts. Long lines wrap
+   under their own indent. The first rows, then one block with the rest (.sec-code-more), which ends on the window's
+   last whole line; that line fades out, where the file goes on. */
+.home-file-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(16lh + 2 * var(--sp-12));
+  overflow: hidden;
+  font-size: var(--fs-code);
+  line-height: var(--lh-code);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--sp-12) - 1.5lh), transparent calc(100% - var(--sp-12)));
+  mask-image: linear-gradient(#000 calc(100% - var(--sp-12) - 1.5lh), transparent calc(100% - var(--sp-12)));
+}
+
+.home-file-body .sec-code {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.home-file-body .sec-code-more {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.home-file-sha {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-file-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-8);
+  font-size: var(--fs-small);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.home-file-live .num:first-of-type {
+  font-weight: var(--w-head);
+}
+
+/* 04: $ARGYRO. */
+.home-chain {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-20);
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.home-chain-name {
+  font-weight: var(--w-ui);
+  color: var(--text-2);
+}
+
+.home-chain-v {
+  font-weight: var(--w-head);
+  color: var(--text);
+}
+
+.home-chain-fee {
+  margin-left: var(--sp-4);
+  padding-left: var(--sp-12);
+  border-left: 1px solid var(--line-strong);
+}
+
+.home-token {
+  display: grid;
+  justify-items: start;
+  gap: 36px;
+  width: 520px;
+}
+
+.home-token .home-lockup {
+  --g: 104px;
+}
+
+.home-token .home-wordmark {
+  font-size: 88px;
+}
+
+.home-soon {
+  display: grid;
+  gap: var(--sp-12);
+}
+
+.home-soon li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  font-size: var(--fs-body);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.home-soon .pill {
+  flex: none;
+  justify-content: center;
+  min-width: 54px;
+}
+
+.home-token-live {
+  display: grid;
+  justify-self: stretch; /* as wide as the lockup above, whatever the address and numbers measure */
+  gap: var(--sp-8);
+}
+
+.home-token-ca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+}
+
+.home-token-ca .mono {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  color: var(--text);
+  white-space: nowrap; /* the stage is 1440 wide at any desk size, so all 42 characters fit beside the icon */
+}
+
+.home-token-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-24);
+  margin-top: var(--sp-16);
+}
+
+.home-token-stats dt {
+  margin-bottom: var(--sp-8);
+}
+
+.home-token-stats dd {
+  min-height: 1.1em;
+  font-size: var(--fs-num-l);
+  font-weight: var(--w-head);
+  line-height: var(--lh-tight);
+}
+
+.home-token-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8) var(--sp-24);
+  margin-top: var(--sp-16);
+  font-size: var(--fs-small);
+}
+
+.home-token-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+.home-token-links a:hover {
+  color: var(--text);
+}
+
+/* ---------- The live strip and the footer line ---------- */
+
+.home-strip {
+  position: absolute;
+  left: 56px;
+  right: 56px;
+  bottom: 62px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 40px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.home-strip-title {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-8);
+  padding-right: 20px;
+  border-right: 1px solid var(--line-strong);
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  line-height: 20px;
+  color: var(--text-2);
+}
+
+/* The list comes in from under a long fade, so no item ever shows cut at the divider. */
+.home-marquee {
+  --fade-l: 96px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - 64px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - 64px), transparent);
+}
+
+.is-phone .home-marquee {
+  --fade-l: 56px;
+}
+
+.home-marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+.home-marquee-track.is-on {
+  animation: home-marquee 60s linear infinite;
+}
+
+.home-strip:is(:hover, :focus-within) .home-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes home-marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.home-strip-list {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  padding: 0 36px 0 20px;
+}
+
+.home-strip-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+.home-strip-sym {
+  font-weight: var(--w-ui);
+  color: var(--text);
+}
+
+.home-strip-label {
+  color: var(--text-3);
+}
+
+.home-strip-px {
+  min-width: 6.4ch;
+  font-size: 14px;
+  font-weight: var(--w-head);
+  color: var(--text);
+}
+
+.home-strip-ch {
+  min-width: 6.2ch;
+  font-weight: var(--w-ui);
+}
+
+.home-strip-v {
+  min-width: 4ch;
+  font-weight: var(--w-head);
+  color: var(--text);
+}
+
+.home-strip-v.up {
+  color: var(--up);
+}
+
+.home-strip-v.down {
+  color: var(--down);
+}
+
+.home-strip-block {
+  min-width: 9ch;
+}
+
+.home-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-16);
+  font-size: var(--fs-micro);
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.home-foot a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.home-foot a:hover {
+  color: var(--text);
+}
+
+/* ---------- Phone: one column, the index as four tabs above the strip ---------- */
+
+.is-phone .home-top {
+  height: 56px;
+  padding: 0 20px;
+}
+
+.is-phone .home-brand {
+  font-size: 17px;
+}
+
+.is-phone .home-eth .sec-eth-sym,
+.is-phone .home-eth .sec-eth-ch {
+  display: none;
+}
+
+.is-phone .home-eth {
+  height: 36px;
+}
+
+.is-phone .home-stage {
+  top: 56px;
+  bottom: 136px;
+  left: 20px;
+  right: 20px;
+}
+
+.is-phone .home-ch {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  max-width: 560px; /* a tablet runs this frame wider than a phone: the column stays a column, centred */
+  margin-inline: auto;
+}
+
+.is-phone .home-row .btn-lg {
+  height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* Room under the cursor pills that hang below the live object. */
+.is-phone .home-ch-split:is(.home-ch-tools, .home-ch-token) {
+  gap: 40px;
+}
+
+/* Room under the soon board for the selection's tag. */
+.is-phone .home-ch-split.home-ch-token {
+  gap: 54px;
+}
+
+.is-phone .home-lockup {
+  --g: 46px;
+  gap: 10px;
+}
+
+.is-phone .home-wordmark {
+  font-size: 40px;
+}
+
+.is-phone .home-h,
+.is-phone .home-ask .home-h {
+  font-size: 30px;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+.is-phone .home-sub {
+  margin-top: var(--sp-12);
+  font-size: var(--fs-body);
+}
+
+.is-phone .home-row {
+  margin-top: var(--sp-20);
+  gap: var(--sp-8);
+}
+
+.is-phone .home-ask {
+  width: 100%;
+}
+
+.is-phone .home-ask .home-h {
+  margin-top: 16px;
+}
+
+.is-phone .home-ask .hero-input-hero {
+  margin-top: 18px;
+  width: 100%;
+}
+
+.is-phone .home-ask .hero-ask {
+  height: 52px;
+}
+
+/* The asked sentence fits the phone's box whole: the gap before the key is room enough on the right. */
+.is-phone .home-ask .hero-ask input {
+  padding-right: 4px;
+}
+
+.is-phone .home-ask .hero-result {
+  margin-top: var(--sp-8);
+  font-size: var(--fs-small);
+  line-height: 20px;
+}
+
+/* One row of whole chips: a chip that does not fit wraps out of sight (the ask beats only pick chips in view). */
+.is-phone .home-ask .hero-chips {
+  flex-wrap: wrap;
+  max-width: none;
+  width: auto;
+  height: 34px;
+  margin: var(--sp-12) 0 0;
+  padding: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+.is-phone .home-ask .hero-chips .chip {
+  padding-inline: 10px;
+  font-size: 12px;
+}
+
+/* Two chips fit the phone frame's narrowest column (390); the rest leave the tab order too. */
+.is-phone .home-ask .hero-chips .chip:nth-child(n + 3) {
+  display: none;
+}
+
+.is-phone .home-ask .home-row {
+  margin-top: var(--sp-16);
+}
+
+.is-phone .home-shelf {
+  margin-top: var(--sp-20);
+  gap: var(--sp-8);
+}
+
+.is-phone .home-shelf-field {
+  width: calc(100% + 40px);
+  height: auto;
+  aspect-ratio: 390 / 132; /* the stage scales with the width, so the box does too */
+  margin-inline: -20px;
+}
+
+.is-phone .home-ch-split {
+  align-items: stretch;
+  gap: var(--sp-20);
+}
+
+.is-phone .home-obj {
+  justify-self: auto;
+}
+
+.is-phone .home-cluster {
+  width: calc(100% + 40px);
+  height: auto;
+  aspect-ratio: 390 / 210;
+  margin-inline: -20px;
+}
+
+.is-phone .home-file {
+  width: 100%;
+}
+
+.is-phone .home-file-body {
+  height: calc(12lh + 2 * var(--sp-12));
+  font-size: 12px;
+}
+
+/* 03 is the tallest phone stage: a tighter card and a lift keep argyro's pill clear of the tabs. */
+.is-phone .home-ch-source {
+  padding-bottom: 20px;
+}
+
+.is-phone :is(.home-file-head, .home-file-foot) {
+  height: 38px;
+}
+
+/* The hash keeps its room on a phone; the reading's time goes. */
+.is-phone .home-file-live .meta {
+  display: none;
+}
+
+.is-phone .home-token {
+  gap: var(--sp-20);
+  width: 100%;
+}
+
+.is-phone .home-token .home-lockup {
+  --g: 56px;
+}
+
+.is-phone .home-token .home-wordmark {
+  font-size: 44px;
+}
+
+.is-phone .home-soon li {
+  font-size: var(--fs-small);
+}
+
+.is-phone .home-text {
+  max-width: none;
+}
+
+.home-tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 84px;
+  z-index: 4;
+  height: 48px;
+  border-top: 1px solid var(--line);
+}
+
+.home-tabs .home-index {
+  position: relative;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  height: 100%;
+}
+
+.home-tabs .home-tab {
+  justify-content: center;
+  height: 48px;
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+.home-tabs .home-tab-mark {
+  display: none;
+}
+
+.home-tab-bar {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 25%;
+  height: 2px;
+  background: var(--magenta);
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.is-phone .home-strip {
+  left: 0;
+  right: 0;
+  bottom: 44px;
+  gap: 12px;
+  height: 40px;
+  padding-left: 20px;
+}
+
+.is-phone .home-strip-title {
+  padding-right: 12px;
+  font-size: var(--fs-micro);
+}
+
+.is-phone .home-foot {
+  bottom: 6px;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-12);
+  padding: 0 20px;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ---------- Reduced motion: no cursors, instant switches, nothing looping ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .home-back-row,
+  .home-tab-mark,
+  .home-tab-bar {
+    transition: none;
+  }
+
+  .home-marquee-track.is-on {
+    animation: none;
+  }
+}

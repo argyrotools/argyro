@@ -1,0 +1,12 @@
+# Production headers (Cloudflare Pages reads this file from the build output). Not applied by the dev server.
+# connect-src is the data kit allowlist: a tool can reach these sources and nothing else. scripts/release.mjs adds the
+# launch indexer and the build server to it, the sandbox's own site to frame-src, and Turnstile to script-src and
+# frame-src. img-src takes any https image, because a launch's logo lives wherever its creator put it.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://rpc.mainnet.chain.robinhood.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

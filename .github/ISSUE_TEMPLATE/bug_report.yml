@@ -1,0 +1,22 @@
+name: Bug report
+description: Something on argyro.io or in this code does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The page or tool link, or the file in this repository.
+      placeholder: https://argyro.io/t/eth-price
+  - type: input
+    id: setup
+    attributes:
+      label: Browser or Node version
+      placeholder: Chrome on macOS, or Node 25.9

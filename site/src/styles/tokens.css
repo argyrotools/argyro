@@ -1,0 +1,154 @@
+/* Argyro design tokens. The single source for colour, type, space, shape and motion.
+   Everything else reads these and never hard-codes a colour, size or font.
+   Breakpoints (mobile first, min-width): 768 tablet, 1280 laptop, 1440 desktop, 1920 wide. Base layout is 390.
+   CSS custom properties cannot be used inside @media, so media queries write the px values above;
+   JS reads BREAKPOINTS from src/config.ts. */
+
+:root {
+  /* ---------- Colour: ground and neutrals ----------
+     One flat ground for the whole page. Sections are divided by space and hairlines, never by colour bands.
+     The neutrals carry the same faint warm tint as the text colour, so nothing drifts grey-blue or violet. */
+  --ground: #050505;
+  --surface-1: #0b0b0c; /* panels, table bodies, code */
+  --surface-2: #111113; /* inputs, raised rows, hover */
+  --surface-3: #18181b; /* pressed, highlighted code line */
+  --line: rgba(244, 240, 243, 0.08); /* hairline: section and row dividers, panel borders */
+  --line-strong: rgba(244, 240, 243, 0.14); /* control borders, table head rule */
+
+  --text: #f4f0f3; /* headings, numbers, primary text */
+  --text-2: #b9b3b8; /* body copy, secondary labels (contrast 9.8 on ground) */
+  --text-3: #8a8489; /* meta: times, cadence, column heads (5.6) */
+  --text-4: #5e595d; /* disabled and decorative only, never content (3.0) */
+
+  /* ---------- Colour: the one owned colour ----------
+     Magenta is emitted light: readouts, the newest plate, the focus ring and the one primary button.
+     Never a section fill, band, card, gradient field or footer. */
+  --magenta: #e52bf5; /* face: readout strokes, primary button, focus ring */
+  --magenta-light: #f25bfa; /* brightest readout pixels and the bead only */
+  --magenta-mid: #c20fb4; /* inside the lit plate's glass only */
+  --magenta-deep: #8a0a9e; /* inside the lit plate's glass only */
+  --lit-ink: #fce4fe; /* strokes and text drawn ON the lit plate (magenta on magenta would vanish) */
+  --magenta-fill-top: rgba(229, 43, 245, 0.16); /* area under a readout line, fades to 0 */
+  --magenta-fill-bottom: rgba(229, 43, 245, 0);
+  --magenta-wash: rgba(229, 43, 245, 0.08); /* selected row / active stage background */
+
+  /* ---------- Colour: money direction ----------
+     Green and red mean money direction only (price up/down, buy/sell, net in or out).
+     Plates stay magenta-only; green/red appear on numbers, and on bars in full tool views. */
+  --up: #34d27b;
+  --down: #ff5a5f;
+  --up-bg: rgba(52, 210, 123, 0.12);
+  --down-bg: rgba(255, 90, 95, 0.12);
+
+  --focus: var(--magenta);
+
+  /* ---------- Type ---------- */
+  --font-sans: 'TASA Orbiter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Commit Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Sizes: 390 / 1440 / 1920 in the comments. */
+  --fs-display: clamp(2.375rem, 0.9rem + 3.75vw, 5.25rem); /* 38 / 68 / 84  hero headline, one per page */
+  --fs-h1: clamp(2rem, 0.9rem + 2.6vw, 3.5rem); /* 32 / 52 / 56  tool page and feed page title */
+  --fs-h2: clamp(1.75rem, 0.75rem + 2.2vw, 3rem); /* 28 / 44 / 48  section titles */
+  --fs-h3: clamp(1.1875rem, 1rem + 0.35vw, 1.5rem); /* 19 / 21 / 23  panel titles */
+  --fs-lead: clamp(1rem, 0.9rem + 0.3vw, 1.25rem); /* 16 / 19 / 20  sub-lines under titles */
+  --fs-body: 0.9375rem; /* 15 */
+  --fs-small: 0.8125rem; /* 13  rows, labels, chips */
+  --fs-micro: 0.75rem; /* 12  column heads, pills, plate meta. Sentence case, never letter-spaced caps */
+  --fs-num-xl: clamp(2rem, 1.4rem + 1.2vw, 3rem); /* 32 / 40 / 45  a tool's headline reading */
+  --fs-num-l: 1.75rem; /* 28  plate reading, shelf reading */
+  --fs-num-m: 1.125rem; /* 18  secondary readings */
+  --fs-code: 0.8125rem; /* 13  Commit Mono */
+
+  --lh-display: 1.02;
+  --lh-h: 1.1;
+  --lh-h3: 1.2;
+  --lh-lead: 1.5;
+  --lh-body: 1.55;
+  --lh-small: 1.45;
+  --lh-tight: 1.2; /* numbers, pills */
+  --lh-code: 1.6;
+
+  --tr-display: -0.028em;
+  --tr-h: -0.02em;
+  --tr-h3: -0.01em;
+  --tr-num: -0.01em;
+
+  --w-text: 400;
+  --w-ui: 500; /* buttons, chips, labels, nav */
+  --w-head: 600; /* headlines, numbers */
+
+  /* ---------- Space (4 px base) ---------- */
+  --sp-4: 4px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-20: 20px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --sp-40: 40px;
+  --sp-48: 48px;
+  --sp-64: 64px;
+  --sp-80: 80px;
+  --sp-96: 96px;
+  --sp-128: 128px;
+
+  /* ---------- Layout ---------- */
+  --gutter: clamp(20px, 5.6vw, 120px); /* 22 / 81 / 108 */
+  --content-max: 1680px; /* content reaches ~1680 at 1920: no empty side margins */
+  --grid-gap: clamp(16px, 1.6vw, 32px); /* 16 / 23 / 31 */
+  --section-pad: clamp(56px, 3rem + 4vw, 128px); /* 64 / 106 / 125 vertical, top and bottom */
+  --nav-h: 64px; /* 56 below 768 (set in base.css) */
+  --row-h: 56px; /* dense list rows (shelf, feed): 56 desktop, cards on phone */
+  --control-h: 48px; /* inputs and primary buttons; 40 for secondary */
+  --hero-input-w: 640px; /* builder input width at 1440; 680 at 1920; full width below 768 */
+
+  /* ---------- Shape ---------- */
+  --r-plate: 10px;
+  --r-panel: 12px;
+  --r-control: 10px;
+  --r-chip: 8px;
+  --r-pill: 6px;
+
+  /* ---------- Elevation (no glassmorphism: no backdrop blur, no translucent cards) ---------- */
+  --shadow-plate: 0 22px 30px -10px rgba(0, 0, 0, 0.78);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--line-strong);
+
+  /* ---------- The plate (black optical glass from the header). Hero field and plate thumbnails only. ---------- */
+  --plate-face: linear-gradient(160deg, #141416 0%, #0b0b0c 52%, #070708 100%);
+  --plate-edge: linear-gradient(180deg, #111113 0%, #060607 100%); /* the thickness face */
+  --plate-bevel: inset 0 1px 0 rgba(244, 240, 243, 0.11), inset 0 0 0 1px rgba(244, 240, 243, 0.05);
+  --plate-edge-catch: rgba(244, 240, 243, 0.14); /* 1 px catch light on the top of the thickness face */
+  --plate-glow-inside: linear-gradient(0deg, rgba(229, 43, 245, 0.07), rgba(229, 43, 245, 0) 60%); /* readout light scattered in the glass */
+  /* The newest plate, switched on: the whole body lit. */
+  --plate-lit-face: linear-gradient(160deg, rgba(242, 91, 250, 0.62) 0%, rgba(194, 15, 180, 0.8) 45%, rgba(138, 10, 158, 0.94) 100%);
+  --plate-lit-edge: linear-gradient(180deg, #c20fb4 0%, #5e0670 100%);
+  --plate-lit-bevel: inset 0 1px 0 rgba(252, 228, 254, 0.55), inset 0 0 0 1px rgba(242, 91, 250, 0.45);
+  --plate-lit-spill: radial-gradient(closest-side, rgba(229, 43, 245, 0.3), rgba(229, 43, 245, 0)); /* floor light, max 1.5x plate */
+  --plate-thickness-min: 8px;
+  --plate-thickness-max: 18px;
+  --ink-w: 2px; /* readout stroke */
+  --ink-w-lit: 2.5px;
+  --bead-r: 3.5px; /* the bright bead at the end of a running line */
+  /* Velvet under the field: static noise, rasterised once. 4% over the ground. Hero only. */
+  --velvet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --velvet-opacity: 0.04;
+
+  /* ---------- Motion: transform and opacity only ---------- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* entrances, landings */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* moves between two places (plate swap) */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* exits */
+  --dur-press: 120ms; /* button press, chip press */
+  --dur-fast: 180ms; /* hover, small state flips, tick flash in */
+  --dur-base: 240ms; /* panels, result line, menus */
+  --dur-slow: 360ms; /* plate lift, tab content */
+  --dur-slide: 600ms; /* the newest plate sliding in (opening and builder) */
+  --dur-tick: 400ms; /* tick flash out on a changed number */
+
+  /* ---------- Layers ---------- */
+  --z-field: 0;
+  --z-content: 1;
+  --z-nav: 50;
+  --z-menu: 60;
+  --z-toast: 70;
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+.env*
+site/tsconfig.tsbuildinfo
+builder/data/
+builder/.claude-api/
+builder/results/
+builder/work/
+indexer/cache/

@@ -1,0 +1,239 @@
+/* Explore pages (/tools, /how, /token): the page head and its band of live plates. Classes start with ex-.
+   Tokens from tokens.css only. The sections under the head keep their own styles, unchanged. */
+
+.ex-head {
+  position: relative;
+  overflow: hidden; /* the band is full bleed; its far plates leave the screen at both edges */
+  padding-top: clamp(48px, 1.5rem + 4.2vw, 120px);
+}
+
+.ex-head-copy {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+/* The token's glass A beside its ticker, cropped to the letter (the render's A fills 52% x 60% of its square, centred).
+   The render's ground is a hair darker than ours, so lighten drops the square. */
+.ex-mark {
+  position: relative;
+  display: inline-block;
+  width: 0.7em;
+  height: 0.8em;
+  margin-right: 0.2em;
+  overflow: hidden;
+}
+
+.ex-mark img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.34em; /* 0.8em / 0.598 */
+  height: 1.34em;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: lighten;
+}
+
+.ex-head h1 {
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h);
+  letter-spacing: var(--tr-h);
+}
+
+/* Each sentence starts its own line; a long one balances inside itself on a phone. */
+.ex-h1-line {
+  display: block;
+}
+
+.ex-lead {
+  max-width: 58ch;
+  margin-top: var(--sp-20);
+  text-wrap: balance; /* centred: even lines read tidier than a short last one */
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+  color: var(--text-2);
+}
+
+/* Four plain facts: labels, not buttons. */
+.ex-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-32);
+}
+
+.ex-fact {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 var(--sp-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-chip);
+  background: var(--surface-1);
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-12);
+  margin-top: var(--sp-32);
+}
+
+.ex-note {
+  max-width: 64ch;
+  margin-top: var(--sp-20);
+  line-height: var(--lh-small);
+  text-wrap: balance;
+}
+
+/* ---------- The band: a strip of the field, standing on the first section's hairline ---------- */
+
+.ex-band {
+  position: relative;
+  margin-top: clamp(24px, 0.5rem + 2.4vw, 56px);
+  aspect-ratio: 1440 / 300;
+}
+
+.ex-band-tab {
+  aspect-ratio: 1024 / 260;
+}
+
+.ex-band-phone {
+  aspect-ratio: auto;
+  height: 230px;
+}
+
+/* The field fills the band at every width (the hero's own field takes a fixed band height below 1280). */
+.ex-band > .hero-field {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+.ex-band > .hero-field::after {
+  content: none;
+}
+
+/* The far row rises out of the ground under the buttons. */
+.ex-band-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 36%;
+  z-index: 1;
+  background: linear-gradient(180deg, var(--ground) 0%, rgba(5, 5, 5, 0.5) 34%, rgba(5, 5, 5, 0) 100%);
+  pointer-events: none;
+}
+
+/* ---------- /token: the launch tools, live ---------- */
+
+.ex-check {
+  display: grid;
+  gap: var(--grid-gap);
+}
+
+.ex-check-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--sp-12);
+  min-width: 0;
+}
+
+.ex-check-name {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--sp-8);
+  font-size: var(--fs-h3);
+  font-weight: var(--w-head);
+  letter-spacing: var(--tr-h3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ex-check-name svg:last-child {
+  color: var(--text-3);
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.ex-check-name:hover svg:last-child {
+  color: var(--text);
+  transform: translateX(2px);
+}
+
+/* Equal-height panels in a row: the readout takes the spare height and sits centred in it, so the stats land on the
+   bottom and their rules line up across the row. */
+.ex-check .tool-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.ex-check .tool-view-ink {
+  flex: 1;
+  display: grid;
+  align-content: center;
+}
+
+/* Stats as label and value rows: any count fills the panel (four, three or two, never a lone cell), and long
+   values (a pace, a time) stay on one line. */
+.ex-check .tool-stats {
+  display: block;
+}
+
+.ex-check .tool-stats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-16);
+  padding: var(--sp-8) 0;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+
+.ex-check .tool-stats dt {
+  font-size: var(--fs-small);
+}
+
+.ex-check .tool-stats dd {
+  font-size: var(--fs-body);
+  white-space: nowrap;
+}
+
+/* Side by side from 1024 (the nav's own break): stacked full-width panels leave a small readout in a wide box. */
+@media (min-width: 1024px) {
+  .ex-check {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .ex-lead {
+    margin-top: var(--sp-16);
+  }
+  .ex-facts,
+  .ex-actions {
+    margin-top: var(--sp-24);
+  }
+  /* All four facts on one row, never three and a lone one. */
+  .ex-facts {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .ex-fact {
+    height: 30px;
+    padding: 0 10px;
+    font-size: var(--fs-micro);
+  }
+  /* Phone plates carry no velvet (the phone light path). */
+  .ex-band-phone .hero-plane::before {
+    display: none;
+  }
+}

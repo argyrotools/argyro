@@ -1,0 +1,15 @@
+name: Data kit request
+description: The builder refused a question because the data kit cannot answer it.
+labels: [data kit]
+body:
+  - type: input
+    id: sentence
+    attributes:
+      label: The sentence you typed
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: The data it would need
+      description: Which Robinhood Chain data, and where it can be read without a key.

@@ -1,0 +1,804 @@
+/* Hero builder's styles: the plate field, the plates, the headline block, the builder input, the opening.
+   Classes start with hero-. Read tokens from tokens.css; never restyle the shared primitives in base.css.
+   Motion is transform and opacity only. Opacity sits on the leaves of the 3D scene (faces, edges, shadow), never on
+   a preserve-3d element, so the plates keep their thickness while they fade. */
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  height: calc(100svh - var(--nav-h));
+  min-height: 680px;
+  background: var(--ground);
+  isolation: isolate;
+}
+
+/* ---------- The field: one perspective stage, one tilted plane ---------- */
+
+.hero-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.hero-stage {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform-origin: 0 100%;
+}
+
+.hero-plane {
+  position: absolute;
+  transform-origin: 50% 100%;
+  transform: rotateX(var(--tilt));
+  transform-style: preserve-3d;
+}
+
+/* Velvet under the plates: static noise, rasterised once, on the plane only. */
+.hero-plane::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--velvet);
+  opacity: var(--velvet-opacity);
+  pointer-events: none;
+}
+
+.hero-phone .hero-plane::before {
+  display: none;
+}
+
+/* The field rises out of the ground under the nav. */
+.hero-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30%;
+  z-index: 1;
+  background: linear-gradient(180deg, var(--ground) 0%, rgba(5, 5, 5, 0.64) 32%, rgba(5, 5, 5, 0.18) 72%, rgba(5, 5, 5, 0) 100%);
+  pointer-events: none;
+}
+
+/* ---------- A plate: face + thickness + contact shadow, raised off the plane ---------- */
+
+.hero-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+}
+
+.hero-plate {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-style: preserve-3d;
+  border-radius: var(--r-plate);
+  color: var(--text-2);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hero-plate:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
+}
+
+.hero-body {
+  opacity: var(--row-o, 1);
+}
+
+.hero-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--r-plate);
+  background: var(--plate-glow-inside), var(--plate-face);
+  box-shadow:
+    var(--plate-bevel),
+    inset 0 -1px 0 rgba(244, 240, 243, 0.2),
+    inset 0 0 0 1px rgba(244, 240, 243, 0.07);
+  overflow: hidden;
+  transform: translateZ(var(--t));
+}
+
+/* A faint sheen across the glass, fixed: light from the top left of the field. */
+.hero-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(118deg, rgba(244, 240, 243, 0.06) 0%, rgba(244, 240, 243, 0) 36%),
+    linear-gradient(0deg, rgba(244, 240, 243, 0.035) 0%, rgba(244, 240, 243, 0) 22%);
+  pointer-events: none;
+}
+
+.hero-edge {
+  position: absolute;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(244, 240, 243, 0.12) 0%, rgba(244, 240, 243, 0.03) 55%, rgba(244, 240, 243, 0) 100%), var(--plate-edge);
+  box-shadow:
+    inset 0 1px 0 var(--plate-edge-catch),
+    inset 0 -1px 0 rgba(244, 240, 243, 0.06);
+  backface-visibility: hidden;
+}
+
+/* The near thickness face stands up from the plate's near edge; its top catches the light. */
+.hero-edge-front {
+  left: 5px;
+  right: 5px;
+  top: calc(100% - var(--t));
+  height: var(--t);
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+}
+
+.hero-edge-left,
+.hero-edge-right {
+  top: 5px;
+  bottom: 5px;
+  width: var(--t);
+}
+
+.hero-edge-left {
+  left: 0;
+  transform-origin: 0 50%;
+  transform: rotateY(-90deg);
+}
+
+.hero-edge-right {
+  right: 0;
+  transform-origin: 100% 50%;
+  transform: rotateY(90deg);
+}
+
+/* Shadow and floor light stay on the floor when the lit plate tilts up (counter-rotated about the same hinge). */
+.hero-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-plate);
+  box-shadow: var(--shadow-plate);
+  transform-origin: 50% 100%;
+  transform: translateZ(0.5px) rotateX(calc(var(--lift, 0) * -1deg));
+}
+
+.hero-spill {
+  position: absolute;
+  left: -25%;
+  top: -25%;
+  width: 150%;
+  height: 150%;
+  background: var(--plate-lit-spill);
+  transform-origin: 50% 83.333%;
+  transform: translateZ(1px) rotateX(calc(var(--lift, 0) * -1deg));
+  pointer-events: none;
+}
+
+/* Lit layers: always present, shown by class; switching on animates their opacity. */
+.hero-lit {
+  opacity: 0;
+}
+
+.is-lit .hero-lit {
+  opacity: 1;
+}
+
+.hero-face-lit {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(118deg, rgba(252, 228, 254, 0.16) 0%, rgba(252, 228, 254, 0) 32%),
+    radial-gradient(80% 74% at 50% 60%, color-mix(in srgb, var(--magenta-deep) 62%, rgba(0, 0, 0, 0.55)) 0%, transparent 100%),
+    var(--plate-lit-face);
+  box-shadow:
+    var(--plate-lit-bevel),
+    inset 0 -1px 0 rgba(252, 228, 254, 0.5),
+    inset 0 0 14px color-mix(in srgb, var(--magenta-light) 55%, transparent);
+}
+
+.hero-edge-lit {
+  position: absolute;
+  inset: 0;
+  background: var(--plate-lit-edge);
+  box-shadow: inset 0 1px 0 rgba(252, 228, 254, 0.7);
+}
+
+/* ---------- Plate face: name and time, reading, stats[0], readout ---------- */
+
+.hero-pl-head,
+.hero-pl-nums {
+  position: relative;
+  min-width: 0;
+}
+
+.hero-pl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  height: 16px;
+}
+
+.hero-pl-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: var(--w-ui);
+  line-height: 16px;
+  color: var(--text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hero-pl-time {
+  flex: none;
+  font-size: var(--fs-micro);
+  line-height: 16px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.hero-pl-nums {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+.hero-pl-value {
+  min-height: 1.08em;
+  font-weight: var(--w-head);
+  line-height: 1.08;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.hero-pl-stat {
+  height: 18px;
+  overflow: hidden;
+  padding-top: 2px;
+  font-size: var(--fs-micro);
+  line-height: 16px;
+  color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hero-pl-stat .num {
+  color: var(--text-2);
+}
+
+.hero-plate:not(.is-phone) .hero-pl-stat {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+
+.hero-pl-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-pl-more {
+  margin-left: auto;
+}
+
+.hero-ink-box {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+}
+
+.hero-ink,
+.hero-ink-in {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-ink {
+  overflow: hidden;
+  opacity: 0.3;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+/* The bead that pops at the end of the first stroke (placed on the readout's own line end). */
+.hero-bead {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(252, 228, 254, 0.28), 0 0 14px 3px rgba(242, 91, 250, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Standby: body only, readout layer dimmed, no numbers. A first reading switches the plate on. */
+.hero-pl-time,
+.hero-pl-value,
+.hero-pl-stat {
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+
+.is-live .hero-ink {
+  opacity: 1;
+}
+
+.is-stale .hero-ink {
+  opacity: 0.45;
+}
+
+.is-live :is(.hero-pl-time, .hero-pl-value, .hero-pl-stat),
+.is-stale :is(.hero-pl-time, .hero-pl-value, .hero-pl-stat) {
+  opacity: 1;
+  transform: none;
+}
+
+.is-lit :is(.hero-pl-name, .hero-pl-time, .hero-pl-value, .hero-pl-stat, .hero-pl-stat .num) {
+  color: var(--lit-ink);
+}
+
+/* Phone plates: tighter face, no stats row (the time takes it). */
+.hero-plate.is-phone .hero-face {
+  padding: 10px 12px;
+}
+
+.hero-plate.is-phone .hero-pl-head {
+  height: 14px;
+}
+
+.hero-plate.is-phone .hero-pl-name {
+  font-size: var(--fs-micro);
+  line-height: 14px;
+}
+
+.hero-plate.is-phone .hero-pl-nums {
+  margin-top: 4px;
+}
+
+.hero-plate.is-phone .hero-pl-stat {
+  height: 14px;
+  padding-top: 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.hero-plate.is-phone .hero-ink-box {
+  left: 12px;
+  bottom: 10px;
+}
+
+/* ---------- Build states for later (buildsOpen): the newest slot outlined as its stages advance ---------- */
+
+.hero-slot.is-building :is(.hero-pl-nums, .hero-ink-box, .hero-pl-time) {
+  opacity: 0;
+}
+
+.hero-outline {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--t, 12px) + 1px));
+  pointer-events: none;
+}
+
+.hero-outline i {
+  position: absolute;
+  background: var(--magenta);
+  transition: transform var(--dur-slow) var(--ease-in-out);
+}
+
+.hero-outline i:nth-child(1) {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1.5px;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+.hero-outline i:nth-child(2) {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 1.5px;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+
+.hero-outline i:nth-child(3) {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  transform-origin: 100% 50%;
+  transform: scaleX(0);
+}
+
+.hero-outline i:nth-child(4) {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.5px;
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+}
+
+.hero-outline[data-step='1'] i:nth-child(-n + 1),
+.hero-outline[data-step='2'] i:nth-child(-n + 2),
+.hero-outline[data-step='3'] i:nth-child(-n + 3),
+.hero-outline[data-step='4'] i,
+.hero-outline[data-step='5'] i {
+  transform: none;
+}
+
+/* ---------- The text block, in the clearing (lower left, on the ground) ---------- */
+
+.hero-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(40px, 7.4svh, 96px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hero-copy-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  width: min(var(--content-max), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
+.hero-copy-in > * {
+  pointer-events: auto;
+}
+
+.hero-title {
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  letter-spacing: var(--tr-display);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.hero-sub {
+  max-width: var(--hero-input-w);
+  margin-top: var(--sp-16);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+  color: var(--text-2);
+}
+
+/* ---------- The builder ---------- */
+
+.hero-input {
+  width: var(--hero-input-w);
+  max-width: 100%;
+}
+
+.hero-input-hero {
+  margin-top: var(--sp-32);
+}
+
+.hero-ask {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: 56px;
+  padding-right: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.hero-ask:hover {
+  border-color: rgba(244, 240, 243, 0.22);
+}
+
+.hero-ask:focus-within {
+  border-color: var(--magenta);
+}
+
+.hero-ask input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--sp-16);
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1rem;
+  color: var(--text);
+  caret-color: var(--text);
+}
+
+.hero-ask input::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+
+.hero-ask .btn {
+  flex: none;
+}
+
+/* The focus edge an agent's click puts on the box (the home's opening animates it; it is never shown otherwise). */
+.hero-ask-ring {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--magenta);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The caret while the opening types: placed by the opening, shown only during the typing. */
+.hero-caret {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 1px;
+  background: var(--text);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero-result {
+  min-height: 22px;
+  margin-top: var(--sp-12);
+  font-size: var(--fs-body);
+  line-height: 22px;
+  color: var(--text-2);
+}
+
+.hero-result-line {
+  max-width: 64ch;
+}
+
+.hero-result-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-weight: var(--w-ui);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  white-space: nowrap;
+}
+
+.hero-result-link svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.hero-result-link:hover svg {
+  transform: translateX(2px);
+}
+
+.hero-result-row {
+  display: grid;
+  gap: var(--sp-12);
+  justify-items: start;
+}
+
+.hero-near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+}
+
+.hero-near-label {
+  margin-right: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  max-width: 560px;
+  margin-top: var(--sp-16);
+}
+
+.hero-stages {
+  display: grid;
+  gap: 6px;
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+
+.hero-stages li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-width: 0; /* a grid item: lets a long detail end in its ellipsis instead of widening the list */
+}
+
+.hero-stages .is-done {
+  color: var(--text-2);
+}
+
+.hero-stages .is-now {
+  color: var(--text);
+}
+
+.hero-stages .is-now::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background: var(--magenta-light);
+}
+
+.hero-stages .is-later {
+  color: var(--text-4);
+}
+
+/* One line a stage: the name never wraps, a long detail ends in an ellipsis (the run log keeps it whole). */
+.hero-stage-name {
+  flex: none;
+  white-space: nowrap;
+}
+
+.hero-stage-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-stage-ms {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* Footer row: same builder, one line, a match goes to the tool's page. */
+.hero-input-compact {
+  width: min(100%, 560px);
+}
+
+.hero-input-compact .hero-ask {
+  height: 48px;
+}
+
+.hero-input-compact .hero-result:empty {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .hero {
+    container-type: size;
+  }
+
+  .hero-copy {
+    bottom: calc(clamp(40px, 7.4svh, 96px) + max(0px, (58.0556cqw - 100cqh) * 0.8));
+  }
+}
+
+@media (min-width: 1920px) {
+  .hero {
+    --hero-input-w: 680px;
+  }
+}
+
+/* ---------- Tablet: field on top (56% of the screen), text stacked below at full width ---------- */
+
+@media (max-width: 1279px) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+
+  .hero-field {
+    position: relative;
+    inset: auto;
+    order: -1;
+    flex: none;
+    height: max(380px, (100svh - var(--nav-h)) * 0.56);
+  }
+
+  .hero-fade {
+    height: max(114px, (100svh - var(--nav-h)) * 0.168);
+  }
+
+  /* The band ends in the ground, not on a hard edge (velvet, the lit plate's floor light). */
+  .hero-field::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 56px;
+    background: linear-gradient(0deg, var(--ground), rgba(5, 5, 5, 0));
+    pointer-events: none;
+  }
+
+  .hero-copy {
+    position: relative;
+    bottom: auto;
+    padding: var(--sp-8) 0 var(--sp-48);
+  }
+
+  .hero-title {
+    white-space: normal;
+  }
+}
+
+/* ---------- Phone: a 300 px band of 6 plates, text below, chips in one scrolling row ---------- */
+
+@media (max-width: 767px) {
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-field {
+    height: 300px;
+  }
+
+  .hero-fade {
+    height: 84px;
+  }
+
+  .hero-copy {
+    padding: 0 0 var(--sp-40);
+  }
+
+  .hero-sub {
+    margin-top: var(--sp-12);
+  }
+
+  .hero-input,
+  .hero-input-compact {
+    width: 100%;
+  }
+
+  .hero-input-hero {
+    margin-top: var(--sp-20);
+  }
+
+  .hero-chips {
+    flex-wrap: nowrap;
+    max-width: none;
+    width: calc(100% + 2 * var(--gutter));
+    margin-inline: calc(-1 * var(--gutter));
+    margin-top: var(--sp-12);
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .hero-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hero-chips .chip {
+    flex: none;
+  }
+}

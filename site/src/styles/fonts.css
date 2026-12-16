@@ -1,0 +1,21 @@
+/* Self-hosted fonts, SIL OFL 1.1, no Reserved Font Name. Licences sit next to the files in /fonts/.
+   Code uses the --font-* tokens, never a family name. */
+
+/* TASA Orbiter, variable weight 400-800. Subset to Latin + punctuation + arrows; every layout feature kept
+   (tnum, zero, case, frac). One family carries the headline, the text and the live numbers. */
+@font-face {
+  font-family: 'TASA Orbiter';
+  src: url('/fonts/tasa-orbiter-var.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Commit Mono 400. Code, build and run logs, addresses, hashes. Box-drawing glyphs kept for the repo tree. */
+@font-face {
+  font-family: 'Commit Mono';
+  src: url('/fonts/commit-mono-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

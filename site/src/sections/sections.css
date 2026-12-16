@@ -1,0 +1,1220 @@
+/* Sections builder's styles: nav, footer, build trace, data kit, open source, token, soon board, FAQ.
+   Classes start with sec-. Read tokens from tokens.css; never restyle the shared primitives in base.css.
+   One flat ground; panels are flat --surface-1 with a hairline; magenta only where light is emitted
+   (the trace's run line and bead, the budget bar, beads on live items). Breakpoints: 768, 1024 (nav), 1280, 1440.
+   This file loads before base.css, so a rule that overrides a shared primitive (.btn, .pill, .chip) carries a second
+   class to win on specificity. */
+
+/* ---------- Shared bits ---------- */
+.sec-col-title {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tr-h3);
+  font-weight: var(--w-head);
+  margin-bottom: var(--sp-16);
+}
+
+.sec-panel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-12);
+  min-height: 44px;
+  padding: var(--sp-8) var(--sp-16);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-2);
+}
+
+.sec-panel-bar .mono,
+.sec-panel-bar a {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: var(--w-text);
+  color: var(--text-3);
+  overflow-wrap: anywhere; /* a path breaks only when it cannot fit on a line of its own */
+}
+
+.sec-note {
+  margin-top: var(--sp-20);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-3);
+}
+
+/* A number that just changed flashes a wash behind it (opacity only). Neutral unless it is money. */
+.sec-tick {
+  position: relative;
+  isolation: isolate;
+}
+
+.sec-tick::before {
+  content: '';
+  position: absolute;
+  inset: -1px -4px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.sec-tick[data-dir='up']::before {
+  background: var(--up-bg);
+}
+
+.sec-tick[data-dir='down']::before {
+  background: var(--down-bg);
+}
+
+.sec-copy.sec-copy-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex: none;
+}
+
+.sec-copy[data-done] {
+  color: var(--text);
+}
+
+/* ---------- Code listing ---------- */
+.sec-code {
+  padding-block: var(--sp-12);
+  color: var(--text-2);
+}
+
+.sec-code-row {
+  position: relative;
+  display: flex;
+  padding-right: calc(var(--sp-16) - 1ch);
+}
+
+.sec-code-skip {
+  color: var(--text-4);
+}
+
+.sec-code-row[data-hl] {
+  background: var(--surface-3);
+}
+
+.sec-code-ln {
+  flex: none;
+  box-sizing: content-box;
+  padding: 0 var(--sp-12) 0 var(--sp-16);
+  text-align: right;
+  color: var(--text-4);
+  user-select: none;
+}
+
+.sec-code-row[data-hl] .sec-code-ln {
+  color: var(--text-3);
+}
+
+/* pre-wrap lets a space at a wrap point hang past the line end: 1ch of padding gives it room inside the box. */
+.sec-code-tx {
+  flex: 1;
+  min-width: 0;
+  padding-right: 1ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sec-k-s,
+.sec-k-n {
+  color: var(--text);
+}
+
+.sec-k-k,
+.sec-k-c {
+  color: var(--text-3);
+}
+
+/* Anatomy margin labels: a small label row above a range, and a bracket down the gutter beside it. */
+.sec-code-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--sp-16) var(--sp-4);
+  font-family: var(--font-sans);
+  font-size: var(--fs-micro);
+  font-weight: var(--w-ui);
+  line-height: var(--lh-tight);
+  color: var(--text);
+}
+
+.sec-code-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.sec-code-row[data-bracket]::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text-4);
+}
+
+/* ---------- Nav ---------- */
+.sec-nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  height: var(--nav-h);
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-40);
+  height: 100%;
+}
+
+.sec-nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 18px;
+  font-weight: var(--w-head);
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sec-nav-brand img {
+  width: 22px;
+  height: 22px;
+}
+
+.sec-nav-links {
+  display: flex;
+  align-self: stretch;
+  gap: var(--sp-32);
+}
+
+.sec-nav-links a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: var(--w-ui);
+  color: var(--text-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.sec-nav-links a:hover,
+.sec-nav-links a[aria-current='page'] {
+  color: var(--text);
+}
+
+/* The current page: a 2 px magenta marker on the nav's bottom hairline. */
+.sec-nav-links a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--magenta);
+  transform: scaleX(0);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.sec-nav-links a[aria-current='page']::after {
+  transform: none;
+}
+
+.sec-nav-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  margin-left: auto;
+}
+
+.sec-eth {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  height: 40px;
+  padding: 0 var(--sp-12);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+  white-space: nowrap;
+}
+
+.sec-eth-sym {
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-3);
+}
+
+.sec-eth-px {
+  min-width: 6.2ch;
+  font-size: 15px;
+  font-weight: var(--w-head);
+}
+
+.sec-eth-ch {
+  min-width: 6.4ch;
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  text-align: right;
+}
+
+.sec-nav .sec-nav-menu {
+  display: none;
+}
+
+.sec-menu {
+  position: fixed;
+  inset: var(--nav-h) 0 0;
+  z-index: var(--z-menu);
+  overflow-y: auto;
+  background: var(--surface-1);
+  animation: sec-sheet-in var(--dur-base) var(--ease-out);
+}
+
+.sec-menu-body {
+  display: grid;
+  gap: var(--sp-24);
+  padding-block: var(--sp-8) var(--sp-48);
+}
+
+.sec-menu-links {
+  display: grid;
+}
+
+.sec-menu-links a {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-h3);
+  font-weight: var(--w-ui);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sec-menu-links a[aria-current='page']::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--magenta-light);
+}
+
+.sec-eth-full {
+  height: var(--control-h);
+  justify-self: start;
+}
+
+@keyframes sec-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 1023px) {
+  .sec-nav .sec-nav-links,
+  .sec-nav .sec-nav-cta {
+    display: none;
+  }
+  .sec-nav .sec-nav-menu {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 767px) {
+  .sec-nav-end {
+    gap: var(--sp-8);
+  }
+  .sec-eth:not(.sec-eth-full) .sec-eth-sym,
+  .sec-eth:not(.sec-eth-full) .sec-eth-ch {
+    display: none;
+  }
+}
+
+/* ---------- Build trace ---------- */
+.sec-trace-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-bottom: var(--sp-16);
+}
+
+.sec-trace {
+  display: grid;
+  gap: var(--grid-gap);
+}
+
+.sec-trace-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-16);
+  padding: var(--sp-20) var(--sp-12) var(--sp-12);
+}
+
+.sec-trace-ask {
+  padding: 0 var(--sp-8);
+  font-size: var(--fs-lead);
+  font-weight: var(--w-ui);
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.sec-trace-steps {
+  display: grid;
+  gap: 2px;
+}
+
+.sec-trace-steps li {
+  position: relative;
+}
+
+.sec-trace-step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: var(--sp-12);
+  row-gap: 3px;
+  width: 100%;
+  padding: var(--sp-12) var(--sp-12) var(--sp-12) var(--sp-8);
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.sec-trace-step:hover {
+  background: var(--surface-2);
+}
+
+.sec-trace-step:focus-visible {
+  border-radius: var(--r-control);
+}
+
+.sec-trace-step[aria-pressed='true'] {
+  background: var(--magenta-wash);
+}
+
+/* The run line: a hairline down the dots, lit magenta between finished steps, ending in the bead at Live. */
+.sec-trace-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 27px;
+  bottom: -15px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--line-strong);
+  pointer-events: none;
+}
+
+.sec-trace-steps li[data-done]:has(+ li[data-done])::after {
+  background: var(--magenta);
+}
+
+.sec-trace-dot {
+  grid-row: 1 / span 3;
+  justify-self: center;
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border: 2px solid var(--text-4);
+  border-radius: 50%;
+  background: var(--surface-1);
+}
+
+.sec-trace-steps li[data-done] .sec-trace-dot {
+  border-color: var(--magenta);
+  background: var(--magenta);
+}
+
+.sec-trace-steps li[data-live] .sec-trace-dot {
+  border-color: var(--magenta-light);
+  background: var(--magenta-light);
+}
+
+.sec-trace-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--magenta-light);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sec-trace-time {
+  grid-column: 2;
+  min-height: 1.2em;
+  font-size: var(--fs-micro);
+  line-height: var(--lh-tight);
+  color: var(--text-3);
+}
+
+.sec-trace-label {
+  grid-column: 2;
+  font-size: 15px;
+  font-weight: var(--w-ui);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.sec-trace-steps li:not([data-done]) .sec-trace-label {
+  color: var(--text-3);
+}
+
+.sec-trace-detail {
+  grid-column: 2;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.sec-trace-code {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sec-trace-view {
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sec-trace-all {
+  align-self: flex-start;
+  margin: 0 var(--sp-16) var(--sp-16);
+}
+
+.sec-trace-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grid-gap);
+  min-width: 0;
+}
+
+/* The runtime's own log of this run, newest first. */
+.sec-runlog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sec-runlog-lines {
+  padding: var(--sp-8) var(--sp-16) var(--sp-12);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+}
+
+.sec-runlog-lines li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: var(--sp-12);
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-runlog-lines li:last-child {
+  border-bottom: 0;
+}
+
+.sec-runlog-at {
+  color: var(--text-4);
+}
+
+.sec-runlog-stage {
+  min-width: 7ch;
+  color: var(--text-3);
+}
+
+.sec-runlog-text {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .sec-runlog-lines li:nth-child(n + 7) {
+    display: none; /* phones: the newest six lines */
+  }
+}
+
+@media (min-width: 1280px) {
+  .sec-trace {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .sec-trace-log {
+    grid-column: 1 / span 3;
+    grid-row: 1;
+  }
+  /* The code never sets the row's height: it fills what the steps and the tool need, at least 600 px, and scrolls. */
+  .sec-trace-code {
+    grid-column: 4 / span 5;
+    grid-row: 1;
+    contain: size;
+    min-height: 600px;
+  }
+  /* The code scrolls inside the panel; its last line fades out so the cut reads as "more below". */
+  .sec-trace-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  }
+
+  .sec-trace-view > .sec-code {
+    padding-bottom: 40px; /* the file's last line can scroll clear of the fade */
+  }
+  .sec-trace-tool {
+    grid-column: 9 / span 4;
+    grid-row: 1;
+  }
+  /* Like the code, the log never sets the row's height: it fills what is left under the tool and fades out. */
+  .sec-runlog {
+    flex: 1;
+    min-height: 160px;
+    contain: size;
+  }
+  .sec-runlog-lines {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  }
+}
+
+/* ---------- Data kit ---------- */
+.sec-kit {
+  display: grid;
+  gap: var(--grid-gap);
+}
+
+.sec-kit-src {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-20);
+  min-width: 0;
+  padding: var(--sp-24);
+}
+
+.sec-kit-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.sec-kit-head h3 {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tr-h3);
+}
+
+.sec-kit-head p {
+  margin-top: var(--sp-4);
+  font-size: 14px;
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.sec-kit-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--line);
+}
+
+/* Label on top, value at the bottom: values in one row line up even when a label wraps to two lines. */
+.sec-kit-stat {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  gap: var(--sp-8);
+  padding: 14px var(--sp-16) var(--sp-16);
+  background: var(--surface-1);
+}
+
+.sec-kit-stat dd {
+  min-height: 1.35em;
+  font-size: var(--fs-num-m);
+  font-weight: var(--w-head);
+  line-height: var(--lh-tight);
+}
+
+/* The allowlist: every call the seed tools declare, grouped by source and flowed into balanced columns. */
+.sec-kit-allow {
+  margin-top: var(--sp-48);
+}
+
+.sec-kit-calls {
+  padding: var(--sp-8) var(--sp-24) var(--sp-16);
+  column-gap: var(--sp-48);
+}
+
+/* Group heads and calls share one row height, so the flowed columns line up row by row like a table. */
+.sec-kit-group-head,
+.sec-kit-calls li {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+
+.sec-kit-group-head {
+  gap: var(--sp-8);
+  color: var(--text-2);
+  break-after: avoid;
+}
+
+.sec-kit-calls li {
+  justify-content: space-between;
+  gap: var(--sp-12);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.sec-kit-calls li .num {
+  flex: none;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: var(--fs-micro);
+}
+
+.sec-kit-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 16px;
+  margin-top: auto;
+}
+
+.sec-kit-status[data-stale] .bead {
+  background: var(--text-4);
+}
+
+.sec-rules {
+  margin-top: var(--sp-64);
+}
+
+.sec-rules ul {
+  display: grid;
+  gap: var(--sp-24) var(--grid-gap);
+}
+
+.sec-rules li {
+  display: flex;
+  gap: 10px;
+  padding-top: var(--sp-16);
+  border-top: 1px solid var(--line-strong);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.sec-rules li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text);
+}
+
+@media (min-width: 768px) {
+  .sec-rules ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sec-kit-calls {
+    columns: 2;
+  }
+}
+
+/* Three panels whose head, stats and status line share rows (subgrid), so the stats line up across panels. */
+@media (min-width: 1024px) {
+  .sec-kit {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sec-kit-src {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: var(--sp-20);
+  }
+
+  .sec-kit-status {
+    align-self: end;
+  }
+
+  .sec-kit-calls {
+    columns: 3;
+  }
+}
+
+@media (min-width: 1440px) {
+  .sec-rules ul {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Source ---------- */
+.sec-src {
+  display: grid;
+  gap: var(--sp-48) var(--grid-gap);
+}
+
+.sec-src-col {
+  min-width: 0;
+}
+
+.sec-tree {
+  padding: var(--sp-12) var(--sp-16);
+}
+
+.sec-tree-row {
+  display: flex;
+  white-space: pre;
+}
+
+.sec-tree-glyph {
+  color: var(--text-4);
+}
+
+.sec-tree-name {
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+a.sec-tree-name:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.sec-tree-row[data-current] .sec-tree-name {
+  color: var(--text);
+}
+
+.sec-tree-note {
+  margin-left: auto;
+  padding-left: var(--sp-16);
+  color: var(--text-3);
+}
+
+.sec-anatomy {
+  overflow: hidden;
+}
+
+.sec-run {
+  padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-16);
+}
+
+.sec-run-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: 48px;
+}
+
+.sec-run-row + .sec-run-row {
+  border-top: 1px solid var(--line);
+}
+
+.sec-run-prompt {
+  color: var(--text-4);
+}
+
+.sec-run-cmd {
+  flex: 1;
+  color: var(--text);
+}
+
+.sec-run-note {
+  margin-top: var(--sp-12);
+  font-size: 14px;
+  line-height: var(--lh-small);
+  color: var(--text-3);
+}
+
+.sec-licence {
+  margin-top: var(--sp-40);
+}
+
+.sec-licence .sec-col-title {
+  margin-bottom: var(--sp-8);
+}
+
+.sec-licence-line {
+  margin-bottom: var(--sp-16);
+  font-size: var(--fs-body);
+  color: var(--text-2);
+}
+
+.sec-licence-text {
+  display: grid;
+  gap: var(--sp-12);
+  padding: var(--sp-16);
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+
+.sec-licence-text p:first-child {
+  color: var(--text);
+}
+
+.sec-run-repo {
+  margin-top: var(--sp-20);
+}
+
+@media (min-width: 1280px) {
+  .sec-src {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* ---------- Token ---------- */
+.sec-token {
+  display: grid;
+  gap: var(--sp-32) var(--grid-gap);
+}
+
+.sec-token .section-head {
+  margin-bottom: var(--sp-24);
+}
+
+.sec-token-ca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-16);
+  margin-top: var(--sp-8);
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+}
+
+.sec-token-ca .mono {
+  flex: 1 1 auto; /* when the address cannot fit on one line, the copy button drops below it instead */
+  min-width: 0;
+  font-size: 15px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sec-token-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-top: var(--sp-20);
+}
+
+.sec-token-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-24);
+  padding: var(--sp-24);
+}
+
+.sec-token-stats dt {
+  margin-bottom: var(--sp-8);
+}
+
+.sec-token-stats dd {
+  min-height: 1.1em;
+  font-size: var(--fs-num-xl);
+  font-weight: var(--w-head);
+  line-height: var(--lh-tight);
+}
+
+.sec-token-legal {
+  margin-top: var(--sp-12);
+  line-height: var(--lh-small);
+}
+
+@media (min-width: 1280px) {
+  .sec-token {
+    grid-template-columns: 8fr 4fr;
+    align-items: end;
+  }
+}
+
+/* ---------- Soon board ---------- */
+.sec-soon {
+  display: grid;
+  column-gap: calc(var(--grid-gap) * 2);
+}
+
+.sec-soon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-soon-row:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.sec-soon .pill {
+  flex: none;
+  justify-content: center;
+  width: 56px;
+}
+
+.sec-soon-text {
+  flex: 1;
+  padding-block: var(--sp-8);
+  font-size: var(--fs-body);
+  line-height: var(--lh-small);
+  color: var(--text-2);
+}
+
+.sec-soon-row[data-status='live'] .sec-soon-text {
+  color: var(--text);
+}
+
+.sec-soon-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  width: 100%;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sec-soon-link svg {
+  flex: none;
+  color: var(--text-3);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.sec-soon-link:hover svg {
+  color: var(--text);
+  transform: translateX(3px);
+}
+
+@media (min-width: 1280px) {
+  .sec-soon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(8, auto);
+    grid-auto-flow: column;
+  }
+  .sec-soon-row:nth-child(9) {
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* ---------- FAQ ---------- */
+.sec-faq {
+  display: grid;
+  column-gap: calc(var(--grid-gap) * 2);
+}
+
+.sec-faq-item {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-12);
+  padding-block: var(--sp-24) var(--sp-32);
+  border-top: 1px solid var(--line);
+}
+
+.sec-faq-item h3 {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tr-h3);
+}
+
+.sec-faq-item p {
+  max-width: 68ch;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+
+@media (min-width: 1280px) {
+  .sec-faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+  }
+}
+
+/* ---------- Footer ---------- */
+.sec-footer {
+  border-top: 1px solid var(--line);
+  padding-block: var(--sp-64) var(--sp-40);
+}
+
+.sec-footer-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline; /* the title stays on the input's line when a result line opens under the input */
+  gap: var(--sp-16) var(--sp-32);
+  padding-bottom: var(--sp-48);
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-footer-ask h3 {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tr-h3);
+}
+
+.sec-footer-input {
+  flex: 1 1 520px;
+  min-width: 0;
+  max-width: 640px;
+}
+
+/* The starter chips show from 1280: all four, two by two right of the input and out to the container's edge. */
+.sec-footer .hero-chips {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .sec-footer-input {
+    max-width: none;
+  }
+  .sec-footer .hero-input-compact {
+    display: grid;
+    grid-template-columns: min(560px, 50%) minmax(0, 1fr);
+    column-gap: var(--sp-32);
+    width: 100%;
+  }
+  .sec-footer .hero-input-compact > * {
+    grid-column: 1;
+  }
+  .sec-footer .hero-input-compact > .hero-ask {
+    align-self: center;
+  }
+  .sec-footer .hero-chips {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-self: center;
+    max-width: none;
+    margin: 0;
+  }
+  .sec-footer .hero-chips .chip {
+    justify-content: center;
+  }
+}
+
+/* From 1900 the row beside the input is about 900 wide: the four chips fit in one line. */
+@media (min-width: 1900px) {
+  .sec-footer .hero-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sec-footer-cols {
+  display: grid;
+  gap: var(--sp-32) var(--grid-gap);
+  padding-block: var(--sp-48);
+}
+
+.sec-footer-brand p {
+  max-width: 30ch;
+  margin-top: var(--sp-12);
+  font-size: 14px;
+  line-height: var(--lh-small);
+  color: var(--text-3);
+}
+
+.sec-footer-group h4 {
+  margin-bottom: var(--sp-12);
+  font-size: var(--fs-small);
+  font-weight: var(--w-ui);
+  color: var(--text-3);
+}
+
+.sec-footer-group ul {
+  display: grid;
+  gap: 10px;
+}
+
+.sec-footer-group a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+  font-size: 14px;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.sec-footer-group a:hover {
+  color: var(--text);
+}
+
+.sec-footer-base {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8) var(--sp-32);
+  padding-top: var(--sp-20);
+  border-top: 1px solid var(--line);
+  line-height: var(--lh-small);
+}
+
+.sec-footer-base p:last-child {
+  margin-left: auto;
+}
+
+@media (min-width: 768px) {
+  .sec-footer-cols {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .sec-footer-brand {
+    grid-column: span 6;
+  }
+  .sec-footer-group {
+    grid-column: span 2;
+  }
+  /* Without the Follow group the two link groups move to the right edge, over the copyright line. */
+  .sec-footer-cols:not([data-follow]) .sec-footer-brand {
+    grid-column: span 8;
+  }
+}
+
+@media (max-width: 767px) {
+  .sec-footer-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sec-footer-brand {
+    grid-column: 1 / -1;
+  }
+  .sec-footer-base p:last-child {
+    margin-left: 0;
+  }
+}
