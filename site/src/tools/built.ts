@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { ToolDef, ToolMeta } from '../contracts.ts'
+// Bundled, not lazy (4 KB): a lazy chunk is gone once a deploy replaces it, and a tab opened before that deploy then
+// saw every finished build as "did not build" (18 Dec, the night of the launch).
+import { sandboxedTool } from './sandbox.ts'
 
 // Tools built from someone's sentence. The build server keeps them (builder/server.mjs); a page loads one when
 // its /t/<slug> opens or its build finishes, and runs it in the sandbox like a shelf tool.
@@ -22,9 +25,9 @@ export function loadBuilt(slug: string): Promise<ToolDef | undefined> {
   if (!/^[a-z0-9-]{1,64}$/.test(slug)) return Promise.resolve(undefined)
   let p = pending.get(slug)
   if (!p) {
-    // The sandbox code loads with the first built tool, so the shelf-only pages stay light.
-    p = Promise.all([fetch(`${BUILD_API}/api/tools/${slug}`).then((r) => (r.ok ? r.json() : undefined)), import('./sandbox.ts')])
-      .then(([t, { sandboxedTool }]: [{ meta?: BuiltMeta; source?: string; bundle?: string } | undefined, typeof import('./sandbox.ts')]) => {
+    p = fetch(`${BUILD_API}/api/tools/${slug}`)
+      .then((r) => (r.ok ? r.json() : undefined))
+      .then((t: { meta?: BuiltMeta; source?: string; bundle?: string } | undefined) => {
         if (t?.meta?.slug !== slug || typeof t.bundle !== 'string') return undefined
         const def = sandboxedTool(t.meta, t.bundle) as ToolDef & BuiltMeta
         tools.set(slug, def)
