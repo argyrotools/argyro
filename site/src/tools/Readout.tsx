@@ -287,7 +287,17 @@ function bars(p: Pen, r: Reading, most = Infinity) {
   // four times the next biggest, and a bar past it runs to the edge with a break cut near its end.
   const sizes = list.map((b) => Math.abs(b.value)).sort((a, b) => b - a)
   const max = Math.min(sizes[0], 4 * (sizes[1] || sizes[0])) || 1
-  const labelW = p.full ? Math.min(112, p.w * 0.22) : 0
+  // The label column fits the widest label (the sandbox keeps 32 characters, ~220 px), capped at 40% of the width; a
+  // label still too wide is cut with an ellipsis. A fixed 112 px column let "ETH/USDG, own fee, 0xa791" run under its
+  // bar and into the amount of a short bar (seen in a user's screenshot on X, 18 Dec 2026).
+  p.g.font = FONT
+  const gap = 12
+  const labelW = p.full ? Math.min(Math.ceil(Math.max(...list.map((b) => p.g.measureText(b.label).width))) + gap, p.w * 0.4) : 0
+  const fit = (s: string) => {
+    if (p.g.measureText(s).width <= labelW - gap) return s
+    while (s.length > 1 && p.g.measureText(s + '…').width > labelW - gap) s = s.slice(0, -1)
+    return s.trimEnd() + '…'
+  }
   const x0 = labelW
   const x1 = p.w - (p.full && !neg ? 96 : 0)
   const cx = neg ? (x0 + x1) / 2 : x0
@@ -303,7 +313,7 @@ function bars(p: Pen, r: Reading, most = Infinity) {
     if (Math.abs(b.value) > max) for (const d of [8, 13]) p.g.clearRect(b.value < 0 ? left + d : left + len - d - 2, y, 2, th)
     if (p.full) {
       const mid = y + th / 2
-      text(p, b.label, 0, mid, 'left', t.text2)
+      text(p, fit(b.label), 0, mid, 'left', t.text2)
       // diverging: the amount sits across the middle line from its bar; one-sided: after the bar
       if (neg) text(p, b.display, b.value < 0 ? cx + 8 : cx - 8, mid, b.value < 0 ? 'left' : 'right', t.text2)
       else text(p, b.display, left + len + 8, mid, 'left', t.text2)

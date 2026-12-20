@@ -125,8 +125,9 @@ only), `eth_getBalance`, `eth_call`, `eth_gasPrice`, `eth_getTransactionReceipt`
 
 ### kit.launches.get<T>(path, ttlMs = 10_000)
 
-Launches on Robinhood Chain, read from the chain by Argyro's own indexer. A launch trades on a bonding curve against
-ETH until it graduates to a pool. Every trade pays the launch's creator a fee the launch set for itself (1% to 3%),
+Launches on Robinhood Chain, read from the chain by Argyro's own indexer. A curve launch trades on a bonding curve
+against ETH until it graduates to a pool; an instant launch (`instant: true`, most launches now) opens straight into
+its own pool and never has a curve. Every trade pays the launch's creator a fee the launch set for itself (1% to 3%),
 on top of the venue's 1%. GET only, JSON. Times are ms, addresses lowercase, amounts are numbers in whole units
 (`eth`, the token `amount`), and `usd` uses the ETH price at the time of the answer. Trades cover the last 24 h;
 lists cover launches of the last 3 days, plus older ones that traded in the last 24 h.
@@ -134,8 +135,12 @@ lists cover launches of the last 3 days, plus older ones that traded in the last
 - `/api/tokens?sort=&stage=&limit=&page=` answers `CardPage` (`{ tokens: LaunchCard[], total, page, pages }`).
   sort: `new` (default), `progress`, `graduated` (newest graduation first, graduated only), `trending` (1 h volume),
   `fees` (the creator's fees of the last 24 h). stage: `new`, `graduating` (5,000 bps of progress or more),
-  `graduated`. limit up to 100. About 330 launches a day now, and rising: a 24 h window takes 4 pages or more. Read
-  pages until one reaches past the window or comes back short (10 pages at most), never a fixed number of pages.
+  `graduated`. A stage, and sort `graduated`, cover curve launches only: an instant launch's card reads
+  `graduation.stage` `'graduated'` with `progressBps` 10,000 and `graduatedAt` null, and its `marketCapUsd` comes from
+  its pool's price. limit up to 100. About 800 launches a day now, three in four of them instant: a 24 h window takes
+  8 pages or more. Read pages until one reaches past the window or comes back short (10 pages at most), never a fixed
+  number of pages. To pick a few launches out of a window, rank them by activity (`swaps24h`, `volume24hUsd`) first,
+  not by age.
 - `/api/tokens/{token}` answers one `LaunchCard`; a 404 means it is not a launch.
 - `/api/tokens/{token}/holders?limit=20` answers
   `{ holders: { address: string; pct: number; isCreator: boolean }[]; count: number; top10Pct: number; inPoolPct: number; creatorPct: number }`.

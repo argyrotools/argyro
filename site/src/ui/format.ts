@@ -68,12 +68,13 @@ export function fmtAge(ms: number): string {
   return Math.round(s / 86400) + ' d'
 }
 
-// cadenceMs -> 'every 5 s', 'every second', 'on every trade'.
+// cadenceMs -> 'every 5 s', 'every 5 min', 'every second', 'on every trade'.
 export function fmtCadence(ms: number): string {
   if (ms <= 0) return CADENCE.message
   if (ms < 1500) return CADENCE.second
   if (ms < 60_000) return fill(CADENCE.seconds, { n: Math.round(ms / 1000) })
-  if (ms < 3_600_000) return CADENCE.minute
+  if (ms < 90_000) return CADENCE.minute
+  if (ms < 3_600_000) return fill(CADENCE.minutes, { n: Math.round(ms / 60_000) })
   return CADENCE.hour
 }
 

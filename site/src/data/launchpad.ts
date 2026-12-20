@@ -33,3 +33,7 @@ export function launchpad<T>(path: string, ttlMs = 10_000): Promise<T> {
     return (await res.json()) as T
   })
 }
+
+// True when the indexer answers the token's card, so the launch tools read it: a curve launch, or one launched straight
+// into its own pool (an instant launch, from an indexer that reads those). False for any other token, or while it is away.
+export const isLaunch = (address: string) => launchpad(`/api/tokens/${address}`, 10_000).then(() => true, () => false)

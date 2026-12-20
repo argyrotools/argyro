@@ -5,6 +5,7 @@ import { HOME, SOON, TOKEN } from '../content/copy.ts'
 import type { BuildPhase, BuildStage } from '../contracts.ts'
 import { launchpad } from '../data/launchpad.ts'
 import { BuilderInput } from '../hero/BuilderInput.tsx'
+import { HoldBar } from '../hero/HoldBar.tsx'
 import { EASE_IN_OUT, EASE_OUT, plateParts, reducedMotion, useOpening, type Extra } from '../hero/opening.ts'
 import { PlateField, swapInto } from '../hero/PlateField.tsx'
 import { blockEnd, Code, CopyButton, findLine, paint, Tick } from '../sections/bits.tsx'
@@ -188,6 +189,7 @@ export function ChAsk({ phone, play, b1, onNext, onShelf }: ChapterProps & {
           <Headline h={C[0].headline} />
         </h1>
         <BuilderInput variant="hero" onPhase={onPhase} start={DEMO} />
+        <HoldBar />
         <div className="home-row">
           <Secondary to={C[0].secondary.href}>{C[0].secondary.label}</Secondary>
           {!phone && (
@@ -339,7 +341,7 @@ export function ChSource({ phone }: ChapterProps) {
 // ---------- 04 $ARGYRO ----------
 
 // The token's lines on the soon board: the first two that are live today, and the two uses of $ARGYRO.
-const PICKS = [0, 1, ...SOON.items.flatMap((it, i) => (it.status === 'soon' && it.text.includes(SITE.ticker) ? [i] : []))].slice(0, 4)
+const PICKS = [0, 1, ...SOON.items.flatMap((it, i) => (it.text.includes(SITE.ticker) ? [i] : []))].slice(0, 4)
 
 // Launch day: the contract to copy, who holds it (live, every 10 s) and where to see its chart.
 function Holders({ address, phone }: { address: string; phone: boolean }) {

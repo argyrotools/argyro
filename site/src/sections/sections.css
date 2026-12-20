@@ -927,11 +927,25 @@ a.sec-tree-name:hover {
   overflow-wrap: anywhere;
 }
 
+.sec-token-chain {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+}
+
+.sec-token-buy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-top: var(--sp-24);
+}
+
 .sec-token-links {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-8);
-  margin-top: var(--sp-20);
+  margin-top: var(--sp-16);
 }
 
 .sec-token-stats {
@@ -952,9 +966,68 @@ a.sec-tree-name:hover {
   line-height: var(--lh-tight);
 }
 
-.sec-token-legal {
+/* The chart and trades (DexScreener's embed) and the checks before buying, under the address. */
+.sec-token-chart,
+.sec-token-safe {
+  margin-top: var(--sp-48);
+}
+
+.sec-token-chart h3,
+.sec-token-safe h3 {
+  font-size: var(--fs-h3);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--tr-h3);
+}
+
+.sec-token-note {
+  margin-top: var(--sp-8);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.sec-token-frame {
+  position: relative;
+  margin-top: var(--sp-16);
+  aspect-ratio: 1 / 2; /* on a phone the embed stacks chart, trades and its own tab bar: 125% leaves the chart a strip */
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface-1);
+}
+
+.sec-token-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.sec-token-safe ul {
+  display: grid;
+  max-width: 76ch;
   margin-top: var(--sp-12);
-  line-height: var(--lh-small);
+}
+
+.sec-token-safe li {
+  padding-block: var(--sp-12);
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+@media (min-width: 768px) {
+  .sec-token-frame {
+    aspect-ratio: 5 / 4;
+  }
+}
+
+@media (min-width: 1280px) {
+  .sec-token-frame {
+    aspect-ratio: 20 / 13; /* DexScreener's own wide ratio */
+  }
 }
 
 @media (min-width: 1280px) {

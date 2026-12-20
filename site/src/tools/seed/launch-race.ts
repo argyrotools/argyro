@@ -88,7 +88,8 @@ const tool: ToolDef = {
           { label: 'With 10+ buyers', value: count(field.filter((c) => c.buyers1h >= 10).length) },
           { label: 'Farm creators', value: count(new Set(top.filter(farm).map((c) => c.creator)).size) },
         ],
-        bars: top.map((c) => ({ label: short(c.symbol), value: c.buyers1h, display: buyers(c.buyers1h), logo: logoOf(c), href: link.check(c.address) })),
+        // copycats share a ticker (three WHOSRIGHT in one hour, 19 Dec): a repeated name gets its address start
+        bars: top.map((c) => ({ label: top.filter((o) => o.symbol === c.symbol).length > 1 ? `${short(c.symbol)} ${c.address.slice(0, 6)}` : short(c.symbol), value: c.buyers1h, display: buyers(c.buyers1h), logo: logoOf(c), href: link.check(c.address) })),
         columns: ['Token', 'Buyers', 'Traded, 1 h', 'Launched', 'Creator'],
         rows: top.map((c): Row => {
           const n = launches.get(c.creator)

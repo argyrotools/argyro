@@ -7,7 +7,9 @@
 //   node indexer/index.mjs --selftest   checks the decoders and exits
 //
 // Routes (GET, CORS *):
-//   /api/tokens?sort=new|progress|graduated|trending&stage=new|graduating|graduated&limit=1..100&page=1..
+//   /api/tokens?sort=new|progress|graduated|trending|fees&stage=new|graduating|graduated&limit=1..100&page=1..
+//                                       curve launches and instant ones (instant: true, a pool from birth: no curve,
+//                                       so a stage filter and sort=graduated leave them out)
 //   /api/tokens/{token}                 one launch card
 //   /api/tokens/{token}/holders?limit=  top wallets, shares of supply
 //   /api/tokens/{token}/trades?limit=   newest first, last 24 h
@@ -36,6 +38,12 @@ const BLOCK_S = 0.108 // seconds per block, measured Dec 2026
 const WIDE_SPAN = 9_990_000
 
 const FACTORY = '0x7ed598bcef8bd9edd8c97a195c6d13f40801ec7e'
+// Since 1 Dec 2026 a second factory opens a token straight into its own Uniswap v4 pool (native ETH, fee 0, tick
+// spacing 200, the venue's hook): no curve. Their trades are their pools' Swap logs, with the hook's fee logs and the
+// tokens' transfers (who traded).
+const INSTANT_FACTORY = '0x134216de473810945cd63d6c874e7a5c42e64ced'
+// The venue's hook on those pools: it takes every swap's fees in ETH, a trade fee and the creator's own fee.
+const HOOK = '0xb496109611aafb4f4b3792fff19f7bc80e5d65cc'
 const ROUTER = '0xe33e9e479df8802cb0866d5d05258bec4cf62948'
 const ZERO = '0x0000000000000000000000000000000000000000'
 // Venue contracts that hold supply for a pool, not for a person: the factory, two graduation helpers and the pool
@@ -54,6 +62,11 @@ const TOPIC = {
   init: '0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438',
   // and Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)
   swap: '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f',
+  // the instant factory's launch (topics: token, creator, fee wallet), read off a launch's own log (block 140,417,501)
+  instant: '0x842c5bda411a0e2bd89d5c6ff6127908991b5ace838b8ffea29341800846f331',
+  // the hook's fees on one swap (topic: pool id; data: 0, the trade fee, the creator's own fee, both in ETH), read off
+  // $ARGYRO's pool, where 252 of 253 swaps carry one (the opening buy pays none)
+  fee: '0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d',
 }
 const SEL = {
   name: '0x06fdde03', symbol: '0x95d89b41', logo: '0xfb7f21eb', totalSupply: '0x18160ddd',
@@ -179,6 +192,10 @@ const graduations = new Map() // token address -> ms, every graduation seen, for
 let trades = [] // last 24 h, chain order
 const stale = new Set() // launches whose name or curve state needs reading
 const archive = new Map() // token or curve address -> launch event older than 3 days, loaded on first use
+const instants = new Map() // token address -> instant launch of the last ~12 days
+const instantPools = new Map() // pool id -> instant launch
+const poolOf = new Map() // token -> its pool's Initialize log on the pool manager (it comes before the launch's own)
+let instantsLoaded = false // the instant trades of the 24 h before start, read in the background
 let head = 0 // last block indexed
 let tip = 0 // the chain's last block, as last seen
 let syncedAt = 0
@@ -227,6 +244,7 @@ function apply(logs) {
     const from = l.address.toLowerCase()
     const topic = l.topics[0]
     if (from === FACTORY && topic === TOPIC.launched) addLaunch(l)
+    else if (from === INSTANT_FACTORY && topic === TOPIC.instant) addInstant(l)
     else if (from === FACTORY && topic === TOPIC.graduated) {
       const at = Number(l.blockTimestamp) * 1000
       const t = tokens.get(addr(l.topics[1]))
@@ -241,15 +259,47 @@ function apply(logs) {
     } else if (from === PM && topic === TOPIC.swap) {
       swapCount.set(l.topics[1], (swapCount.get(l.topics[1]) ?? 0) + 1)
       addSwap(l)
-    } else if (from === PM && topic === TOPIC.init) addCandidate(l)
+    } else if (from === PM && topic === TOPIC.init) {
+      addCandidate(l)
+      addInstantPool(l)
+    }
   }
 }
 
-// Names for new launches, curve reserves for launches that traded. Failures stay stale and retry next round.
-async function refresh() {
-  const list = [...stale]
-  if (!list.length) return
-  const fresh = list.filter((t) => t.name === null)
+// An instant launch, shaped like a curve launch on its pool from birth (graduated, with no graduation), so card(),
+// trade() and holders() serve it. Its name is read with the other launches' (refresh), its pool comes from the pool
+// manager's Initialize log, its trades from that pool (instantTrades).
+function addInstant(l) {
+  const address = addr(l.topics[1])
+  if (instants.has(address)) return
+  const t = {
+    address, curve: INSTANT_FACTORY, creator: addr(l.topics[2]), block: Number(l.blockNumber), launchedAt: Number(l.blockTimestamp) * 1000,
+    threshold: 0n, name: null, symbol: null, logoSrc: null, supply: 10n ** 27n, hidden: false,
+    quote: 0n, reserve: 0n, real: 0n, done: true, graduatedAt: null,
+    lastTradeAt: null, trades: [], holders: null, instant: true, pool: null, sqrt: 0n, sqrtBlock: 0,
+  }
+  instants.set(address, t)
+  if (poolOf.has(address)) link(t, poolOf.get(address))
+}
+
+// A native-ETH pool on the venue's hook: an instant launch's own (a graduated curve launch's pool has no instant).
+const isInstantPool = (l) => l.topics[2] === pad32(ZERO) && '0x' + l.data.slice(2 + 64 * 2 + 24, 2 + 64 * 3) === HOOK
+// An instant launch and its pool, from the pool's Initialize log; its opening price stands until the first swap.
+function link(t, init) {
+  t.pool = init.topics[1]
+  instantPools.set(t.pool, t)
+  if (!t.sqrtBlock) [t.sqrt, t.sqrtBlock] = [word(init.data, 3), Number(init.blockNumber)]
+}
+function addInstantPool(l) {
+  if (!isInstantPool(l)) return
+  const token = addr(l.topics[3])
+  poolOf.set(token, l)
+  if (instants.has(token)) link(instants.get(token), l)
+}
+
+// Name, symbol, logo and supply of launches not read yet. A launch without a symbol, or one copying a blocked word,
+// is hidden.
+async function readMeta(fresh) {
   const meta = await calls(fresh.flatMap((t) => [SEL.name, SEL.symbol, SEL.logo, SEL.totalSupply].map((s) => [t.address, s])))
   fresh.forEach((t, i) => {
     const [n, s, logo, supply] = meta.slice(i * 4, i * 4 + 4)
@@ -259,8 +309,27 @@ async function refresh() {
     if (supply?.length >= 66 && word(supply, 0) > 0n) t.supply = word(supply, 0)
     t.hidden = !t.symbol || isHiddenCopy(t.name, t.symbol)
   })
-  const state = await calls(list.flatMap((t) => [SEL.getReserves, SEL.realQuoteReserve, SEL.graduated].map((s) => [t.curve, s])))
-  list.forEach((t, i) => {
+}
+
+// What an instant launch needs before its first answer: its name, and its pool if the start-up read missed it (the
+// launch transaction opened it with the venue's hook).
+async function instantReady(t) {
+  if (t.name === null) await readMeta([t])
+  if (t.pool) return
+  const near = head - t.block <= 2_000 // the wide node can trail the tip
+  const logs = await rpc(near ? LOGS_RPC : WIDE_RPC, 'eth_getLogs', [{ address: PM, fromBlock: hex(t.block), toBlock: hex(t.block), topics: [TOPIC.init, null, pad32(ZERO), pad32(t.address)] }])
+  const init = logs.find(isInstantPool)
+  if (init) link(t, init)
+}
+
+// Names for new launches, curve reserves for curve launches that traded. Failures stay stale and retry next round.
+async function refresh() {
+  const list = [...stale]
+  if (!list.length) return
+  await readMeta(list.filter((t) => t.name === null))
+  const curves = list.filter((t) => !t.instant)
+  const state = await calls(curves.flatMap((t) => [SEL.getReserves, SEL.realQuoteReserve, SEL.graduated].map((s) => [t.curve, s])))
+  curves.forEach((t, i) => {
     const [r, real, g] = state.slice(i * 3, i * 3 + 3)
     if (r?.length >= 130) {
       t.quote = word(r, 0)
@@ -268,8 +337,8 @@ async function refresh() {
     }
     if (real?.length >= 66) t.real = word(real, 0)
     if (g?.length >= 66) t.done = word(g, 0) === 1n
-    stale.delete(t)
   })
+  for (const t of list) stale.delete(t)
 }
 
 // An older launch, by its token or curve address: loaded when its curve trades or someone asks for it.
@@ -304,9 +373,9 @@ async function backfill() {
   // The factory's graduations and launches of the last ~12 days (wide ranges take one topic per query). Launches of
   // the last 3 days load now, older ones go to the archive.
   const factory = []
-  for (const topic of [TOPIC.graduated, TOPIC.launched]) {
+  for (const [address, topic] of [[FACTORY, TOPIC.graduated], [FACTORY, TOPIC.launched], [INSTANT_FACTORY, TOPIC.instant]]) {
     for (let from = head - WIDE_SPAN; from <= head; from += 2_000_000) {
-      factory.push(...(await rpc(WIDE_RPC, 'eth_getLogs', [{ address: FACTORY, fromBlock: hex(from), toBlock: hex(Math.min(head, from + 1_999_999)), topics: [topic] }])))
+      factory.push(...(await rpc(WIDE_RPC, 'eth_getLogs', [{ address, fromBlock: hex(from), toBlock: hex(Math.min(head, from + 1_999_999)), topics: [topic] }])))
       await sleep(1_000)
     }
   }
@@ -314,9 +383,23 @@ async function backfill() {
   for (const l of factory) if (!Number(l.blockTimestamp)) l.blockTimestamp = hex(timeOf(Number(l.blockNumber)))
   const since = Date.now() - LAUNCH_DAYS * 24 * HOUR
   for (const l of factory) {
-    if (l.topics[0] === TOPIC.graduated) graduations.set(addr(l.topics[1]), Number(l.blockTimestamp) * 1000)
+    if (l.topics[0] === TOPIC.instant) addInstant(l)
+    else if (l.topics[0] === TOPIC.graduated) graduations.set(addr(l.topics[1]), Number(l.blockTimestamp) * 1000)
     else if (Number(l.blockTimestamp) * 1000 >= since) addLaunch(l)
     else archive.set(addr(l.topics[1]), l).set(addr(l.topics[2]), l)
+  }
+  // Every instant launch's pool, from the pool manager's Initialize logs of native-ETH pools (a query answers at most
+  // 10,000 logs: halve and retry).
+  for (let from = head - WIDE_SPAN, span = 2_000_000; from <= head; ) {
+    const to = Math.min(head, from + span - 1)
+    try {
+      for (const l of await rpc(WIDE_RPC, 'eth_getLogs', [{ address: PM, fromBlock: hex(from), toBlock: hex(to), topics: [TOPIC.init, null, pad32(ZERO)] }])) addInstantPool(l)
+      from = to + 1
+    } catch (e) {
+      if (span <= 50_000) throw e
+      span = Math.floor(span / 2)
+    }
+    await sleep(1_000)
   }
   const windows = []
   for (let from = head - Math.round((TRADE_HOURS * 3_600) / BLOCK_S); from <= head; from += 2_000) windows.push(from)
@@ -331,8 +414,17 @@ async function follow() {
       tip = Number(await rpc(LOGS_RPC, 'eth_blockNumber', []))
       while (head < tip) {
         const to = Math.min(tip, head + 2_000)
-        // Every v4 swap of the chain comes along (a dozen a round): the tracked pools' own feed every pool's count.
-        apply(await rpc(LOGS_RPC, 'eth_getLogs', [{ fromBlock: hex(head + 1), toBlock: hex(to), topics: [[TOPIC.launched, TOPIC.buy, TOPIC.sell, TOPIC.graduated, TOPIC.swap, TOPIC.init]] }]))
+        const range = { fromBlock: hex(head + 1), toBlock: hex(to) }
+        // Every v4 swap of the chain comes along (a dozen a round): the tracked pools' own feed every pool's count, and
+        // an instant pool's, with the hook's fee logs and its token's transfers, are its launch's trades. All is read
+        // before anything is applied, so a failed read retries the round without counting a trade twice.
+        const logs = await rpc(LOGS_RPC, 'eth_getLogs', [{ ...range, topics: [[TOPIC.launched, TOPIC.buy, TOPIC.sell, TOPIC.graduated, TOPIC.swap, TOPIC.init, TOPIC.instant, TOPIC.fee]] }])
+        const moved = swappedInstants(logs)
+        const transfers = moved.length ? await rpc(LOGS_RPC, 'eth_getLogs', [{ ...range, address: moved, topics: [TOPIC.transfer] }]) : []
+        const n = trades.length
+        apply(logs)
+        addInstantTrades(instantTrades(logs, transfers))
+        if (trades.length > n) trades.push(...trades.splice(n).sort(byChain)) // the round's curve and pool trades, in chain order
         head = to
       }
       priceEth()
@@ -483,7 +575,7 @@ async function backfillSwaps(ids) {
 async function sampleGas() {
   const txs = (list) => [...new Set(list.slice(-40).map((x) => x.tx))].slice(-6)
   const swapTx = txs(ethSwaps)
-  const buyTx = txs(trades.filter((x) => x.buy))
+  const buyTx = txs(trades.filter((x) => x.buy && !x.token.instant)) // a curve buy
   const json = await post(LOGS_RPC, [{ jsonrpc: '2.0', id: 0, method: 'eth_gasPrice', params: [] },
     ...[...swapTx, ...buyTx].map((h, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'eth_getTransactionReceipt', params: [h] }))])
   const by = new Map((Array.isArray(json) ? json : []).map((a) => [a.id, a.result]))
@@ -496,6 +588,8 @@ async function sampleGas() {
 let pickedAt = Date.now()
 async function minute() {
   const now = Date.now()
+  // A block time every ~10 min while caught up, so logs from the wide node (they carry none) date right after start.
+  if (head >= tip && head - (anchors.at(-1)?.[0] ?? 0) > 5_000) anchors.push([head, Math.floor(now / 1000)])
   ethMinutes.push([now, ethUsd])
   await sampleGas().catch((e) => console.error(new Date().toISOString(), 'gas:', e.message))
   if (gas.gwei) gasMinutes.push([now, gas.gwei])
@@ -512,6 +606,7 @@ async function minute() {
 function prune() {
   const cut = Date.now() - TRADE_HOURS * HOUR
   if (ethSwaps[0]?.at < cut) ethSwaps = ethSwaps.filter((x) => x.at >= cut)
+  for (const t of instants.values()) if (t.trades[0]?.at < cut) t.trades = t.trades.filter((x) => x.at >= cut)
   if (!trades.length || trades[0].at >= cut) return
   trades = trades.filter((x) => x.at >= cut)
   for (const t of tokens.values()) if (t.trades[0]?.at < cut) t.trades = t.trades.filter((x) => x.at >= cut)
@@ -637,6 +732,10 @@ function progressBps(t) {
 // A trade's creator fee as a share of its gross ETH, in basis points: the launch's own fee rate.
 const feeBps = (x) => Number((x.fee * 10_000n + x.gross / 2n) / x.gross)
 
+// An instant launch's market cap in ETH from its pool's price: the token is currency1, so (sqrtPriceX96 / 2^96)^2
+// is tokens per ETH (both 18 decimals).
+const poolCapEth = (supply, sqrt) => (eth(supply) * 2 ** 192) / Number(sqrt) ** 2
+
 function card(t, now) {
   const hour = t.trades.filter((x) => x.at >= now - HOUR)
   const bps = progressBps(t)
@@ -656,8 +755,10 @@ function card(t, now) {
     volume24hUsd: usd(t.trades.reduce((s, x) => s + eth(x.quote), 0) * ethUsd),
     creatorFees24hUsd: usd(t.trades.reduce((s, x) => s + eth(x.fee), 0) * ethUsd),
     creatorFeeBps: last && last.gross > 0n ? feeBps(last) : null,
-    marketCapUsd: graduated(t) || !t.reserve || !ethUsd ? null : usd(eth((t.quote * t.supply) / t.reserve) * ethUsd),
+    marketCapUsd: !ethUsd ? null : t.instant ? (t.sqrt ? usd(poolCapEth(t.supply, t.sqrt) * ethUsd) : null)
+      : graduated(t) || !t.reserve ? null : usd(eth((t.quote * t.supply) / t.reserve) * ethUsd),
     graduation: { stage: graduated(t) ? 'graduated' : bps >= 5_000 ? 'graduating' : 'new', progressBps: bps, graduatedAt: t.graduatedAt },
+    instant: !!t.instant, // opened straight into its own pool: no curve, never a graduation
   }
 }
 
@@ -679,7 +780,9 @@ function list(q, only = () => true) {
   const limit = int(q.get('limit'), 50, 1, 100)
   const page = int(q.get('page'), 1, 1, 1000)
   const now = Date.now()
-  let cards = [...tokens.values()].filter((t) => shown(t) && only(t)).map((t) => card(t, now))
+  let cards = [...tokens.values(), ...instants.values()].filter((t) => shown(t) && only(t)).map((t) => card(t, now))
+  // A stage, and a graduation, belong to a curve: an instant launch never had one.
+  if (stage || sort === 'graduated') cards = cards.filter((c) => !c.instant)
   if (stage) cards = cards.filter((c) => c.graduation.stage === stage)
   if (sort === 'graduated') cards = cards.filter((c) => c.graduation.stage === 'graduated')
   cards.sort((a, b) => SORTS[sort](b) - SORTS[sort](a) || b.launchedAt - a.launchedAt)
@@ -687,28 +790,171 @@ function list(q, only = () => true) {
 }
 
 // Balances from the token's Transfer events, read once and then only the new blocks (at most every 15 s).
-async function holders(t, limit) {
+async function scan(t) {
   const h = (t.holders ??= { block: t.block - 1, bal: new Map(), at: 0, busy: null })
-  if (Date.now() - h.at > 15_000) {
-    h.busy ??= (async () => {
-      const to = head
-      while (h.block < to) {
-        const near = to - h.block <= 2_000
-        const end = near ? to : Math.min(to - 50, h.block + WIDE_SPAN) // the wide node can trail the tip
-        const logs = await rpc(near ? LOGS_RPC : WIDE_RPC, 'eth_getLogs', [{ address: t.address, fromBlock: hex(h.block + 1), toBlock: hex(end), topics: [TOPIC.transfer] }])
-        for (const l of logs) {
-          const v = word(l.data, 0)
-          const from = addr(l.topics[1])
-          const into = addr(l.topics[2])
-          h.bal.set(from, (h.bal.get(from) ?? 0n) - v)
-          h.bal.set(into, (h.bal.get(into) ?? 0n) + v)
-        }
-        h.block = end
+  if (Date.now() - h.at <= 15_000) return h
+  h.busy ??= (async () => {
+    const to = head
+    let span = WIDE_SPAN
+    while (h.block < to) {
+      const near = to - h.block <= 2_000
+      const end = near ? to : Math.min(to - 50, h.block + span) // the wide node can trail the tip
+      const url = near ? LOGS_RPC : WIDE_RPC
+      let logs
+      try {
+        logs = await rpc(url, 'eth_getLogs', [{ address: t.address, fromBlock: hex(h.block + 1), toBlock: hex(end), topics: [TOPIC.transfer] }])
+      } catch (e) {
+        if (near || span <= 2_000) throw e
+        span = Math.floor(span / 2) // a wide query answers at most 10,000 logs
+        continue
       }
-      h.at = Date.now()
-    })().finally(() => (h.busy = null))
-    await h.busy
+      for (const l of logs) {
+        const v = word(l.data, 0)
+        const from = addr(l.topics[1])
+        const into = addr(l.topics[2])
+        h.bal.set(from, (h.bal.get(from) ?? 0n) - v)
+        h.bal.set(into, (h.bal.get(into) ?? 0n) + v)
+      }
+      h.block = end
+    }
+    h.at = Date.now()
+  })().finally(() => (h.busy = null))
+  await h.busy
+  return h
+}
+
+const push = (map, k, v) => (map.get(k) ?? map.set(k, []).get(k)).push(v)
+function byChain(a, b) {
+  return a.block - b.block || a.li - b.li
+}
+
+// One instant launch's trades, from its pool's Swap logs and the hook's fee logs, priced like a curve trade: a buy's
+// quote is the ETH paid with the fees inside it, a sell's the ETH received after them. Each keeps the pool's price
+// after it (sqrtPriceX96), for the market cap.
+function poolTrades(t, logs, transfers) {
+  const fees = new Map() // tx -> [trade fee, creator fee] per swap, in log order
+  const moves = new Map() // tx -> the token's transfers
+  for (const l of logs) if (l.topics[0] === TOPIC.fee) push(fees, l.transactionHash, [word(l.data, 1), word(l.data, 2)])
+  for (const l of transfers) push(moves, l.transactionHash, { from: addr(l.topics[1]), to: addr(l.topics[2]), v: word(l.data, 0) })
+  const out = []
+  for (const l of logs) {
+    if (l.topics[0] !== TOPIC.swap) continue
+    const a0 = signed(l.data, 0) // ETH, as the swapper sees it: below 0 paid in
+    const a1 = signed(l.data, 1) // the token
+    const buy = a1 > 0n
+    const [cut, fee] = fees.get(l.transactionHash)?.shift() ?? [0n, 0n]
+    const ethIn = a0 < 0n ? -a0 : a0
+    const amount = buy ? a1 : -a1
+    const block = Number(l.blockNumber)
+    const x = {
+      block, li: Number(l.logIndex), tx: l.transactionHash, at: (Number(l.blockTimestamp) || timeOf(block)) * 1000, token: t, buy,
+      trader: traderOf(moves.get(l.transactionHash) ?? [], buy, amount) ?? addr(l.topics[2]),
+      quote: buy ? ethIn + cut + fee : ethIn - cut - fee, amount, fee, sqrt: word(l.data, 2),
+    }
+    x.gross = buy ? x.quote : ethIn
+    out.push(x)
   }
+  return out
+}
+
+// The instant launches' trades in a batch of logs (Swap and fee logs of any pool) with their tokens' transfers.
+function instantTrades(logs, transfers) {
+  const byPool = new Map() // instant launch -> its pool's logs
+  const moves = new Map() // token -> its transfers
+  for (const l of logs) {
+    const from = l.address.toLowerCase()
+    const mine = (l.topics[0] === TOPIC.swap && from === PM) || (l.topics[0] === TOPIC.fee && from === HOOK)
+    const t = mine && instantPools.get(l.topics[1])
+    if (t) push(byPool, t, l)
+  }
+  for (const l of transfers) push(moves, l.address.toLowerCase(), l)
+  return [...byPool].flatMap(([t, ls]) => poolTrades(t, ls, moves.get(t.address) ?? []))
+}
+
+// The tokens of the instant pools that swapped in a batch of logs, pools the batch opens included.
+function swappedInstants(logs) {
+  const opened = new Map(logs.filter((l) => l.topics[0] === TOPIC.init && isInstantPool(l)).map((l) => [l.topics[1], addr(l.topics[3])]))
+  const out = new Set()
+  for (const l of logs) {
+    if (l.topics[0] !== TOPIC.swap || l.address.toLowerCase() !== PM) continue
+    const token = instantPools.get(l.topics[1])?.address ?? opened.get(l.topics[1])
+    if (token) out.add(token)
+  }
+  return [...out]
+}
+
+// Trades newer than every one held: into their launch and into the list of all.
+function addInstantTrades(xs) {
+  for (const x of xs.sort(byChain)) {
+    const t = x.token
+    t.trades.push(x)
+    trades.push(x)
+    t.lastTradeAt = Math.max(t.lastTradeAt ?? 0, x.at)
+    if (x.block >= t.sqrtBlock) [t.sqrt, t.sqrtBlock] = [x.sqrt, x.block]
+    if (t.name === null) stale.add(t)
+  }
+}
+
+// The instant trades of the 24 h before start, read while the API is already up (the follow loop has every newer one).
+// Per 2,000 blocks: the hook's fee logs name the pools that traded (a launch inside the window adds its own: the
+// opening buy pays no fee), then those pools' Swap logs and their tokens' transfers. A failed window waits and retries.
+async function backfillInstants(until) {
+  const t0 = Date.now()
+  const windows = []
+  for (let from = until - Math.round((TRADE_HOURS * 3_600) / BLOCK_S); from <= until; from += 2_000) windows.push(from)
+  const got = (await each(windows, 2, async (from) => {
+    const to = Math.min(until, from + 1_999)
+    const range = { fromBlock: hex(from), toBlock: hex(to) }
+    for (;;) {
+      try {
+        const fees = await rpc(LOGS_RPC, 'eth_getLogs', [{ ...range, address: HOOK, topics: [TOPIC.fee] }])
+        const traded = new Set(fees.map((l) => instantPools.get(l.topics[1])).filter(Boolean))
+        for (const t of instants.values()) if (t.pool && t.block >= from && t.block <= to) traded.add(t)
+        if (!traded.size) return []
+        const [swaps, transfers] = await Promise.all([
+          rpc(LOGS_RPC, 'eth_getLogs', [{ ...range, address: PM, topics: [TOPIC.swap, [...traded].map((t) => t.pool)] }]),
+          rpc(LOGS_RPC, 'eth_getLogs', [{ ...range, address: [...traded].map((t) => t.address), topics: [TOPIC.transfer] }]),
+        ])
+        return instantTrades([...swaps, ...fees], transfers)
+      } catch (e) {
+        console.error(new Date().toISOString(), 'instant backfill:', e.message)
+        await sleep(10_000)
+      }
+    }
+  })).flat().sort(byChain)
+  // All older than what the follow loop added since: in front of each launch's own trades, then the list of all again
+  // in chain order.
+  const by = new Map()
+  for (const x of got) push(by, x.token, x)
+  for (const [t, xs] of by) {
+    const last = xs.at(-1)
+    t.trades = xs.concat(t.trades)
+    t.lastTradeAt = Math.max(t.lastTradeAt ?? 0, last.at)
+    if (last.block >= t.sqrtBlock) [t.sqrt, t.sqrtBlock] = [last.sqrt, last.block]
+    if (t.name === null) stale.add(t)
+  }
+  trades = trades.concat(got).sort(byChain)
+  instantsLoaded = true
+  console.log(`instant trades of the last ${TRADE_HOURS} h: ${got.length} on ${by.size} launches, read in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+}
+
+// Who traded: the wallet the pool's tokens went to (a buy) or came from (a sell), followed through contracts that pass
+// at least half of them on in the same transaction (routers, bots, the hook on an opening buy).
+function traderOf(moves, buy, amount) {
+  const near = (m) => (buy ? m.from : m.to)
+  const far = (m) => (buy ? m.to : m.from)
+  const first = moves.filter((m) => near(m) === PM)
+  let m = first.find((x) => x.v === amount) ?? first.sort((a, b) => (b.v > a.v ? 1 : -1))[0]
+  for (let hop = 0; m && hop < 5; hop++) {
+    const next = moves.filter((x) => near(x) === far(m) && x.v * 2n >= m.v && far(x) !== PM && !BURNED.has(far(x))).sort((a, b) => (b.v > a.v ? 1 : -1))[0]
+    if (!next) break
+    m = next
+  }
+  return m ? far(m) : null
+}
+
+async function holders(t, limit) {
+  const h = await scan(t)
   const pool = new Set([t.curve, ...POOL_HOLDERS])
   let inPool = 0n
   const people = []
@@ -732,6 +978,7 @@ async function holders(t, limit) {
 async function launch(address) {
   let t = tokens.get(address)
   if (!t && (t = unarchive(address))) await refresh()
+  if (!t && (t = instants.get(address))) await instantReady(t)
   return t ?? null
 }
 
@@ -745,10 +992,10 @@ async function route(path, q) {
   const now = Date.now()
   if (path === '/health') {
     const behind = head >= tip ? (now - syncedAt) / 1000 : (tip - head) * BLOCK_S
-    return [200, { ok: behind < 60, indexer: { block: head, behindSeconds: Math.round(behind) }, launches: tokens.size, trades: trades.length, ethPools: pools.length, ethSwaps: ethSwaps.length }]
+    return [200, { ok: behind < 60, indexer: { block: head, behindSeconds: Math.round(behind) }, launches: tokens.size, instants: instants.size, instantTradesLoaded: instantsLoaded, trades: trades.length, ethPools: pools.length, ethSwaps: ethSwaps.length }]
   }
   if (path === '/api/stats') {
-    const day = [...tokens.values()].filter(shown)
+    const day = [...tokens.values(), ...instants.values()].filter(shown)
     return [200, {
       launched24h: day.filter((t) => t.launchedAt >= now - 24 * HOUR).length,
       graduated24h: day.filter((t) => (t.graduatedAt ?? 0) >= now - 24 * HOUR).length,
@@ -828,10 +1075,12 @@ async function route(path, q) {
     if (!m[2]) return [200, card(t, now)]
     const limit = int(q.get('limit'), 20, 1, 200)
     if (m[2] === '/trades') return [200, { trades: t.trades.slice(-limit).reverse().map(trade) }]
-    return [200, await holders(t, limit)]
+    return [200, { ...(await holders(t, limit)), ...(t.instant && { instant: true }) }]
   }
   m = path.match(/^\/api\/wallets\/(0x[0-9a-f]{40})\/launches$/)
-  if (m) return list(q, (t) => t.creator === m[1])
+  if (m) {
+    return list(q, (t) => t.creator === m[1])
+  }
   return [404, { error: 'no such route' }]
 }
 
@@ -873,6 +1122,38 @@ function selftest() {
   addTrade(t, { topics: [TOPIC.buy, '0x' + '0'.repeat(64)], blockNumber: '0x1', logIndex: '0x1', transactionHash: '0x', blockTimestamp: '0x1',
     data: words(2000000000000000n, 358541489988117695642199n, 20000000000000n, 40000000000000n) })
   assert(feeBps(t.trades[1]) === 200 && t.trades[1].gross === 2000000000000000n, 'creator fee of a buy')
+  // An instant pool, fees as on $ARGYRO's (1% trade fee, 2% creator fee): a buy whose tokens pass two routers (one keeps
+  // a cut in tokens), and a sell paid through a router.
+  const [R, R2, U, U2] = ['a', 'b', 'c', 'd'].map((c) => '0x' + c.repeat(40))
+  const xfer = (tx, from, to, v) => ({ transactionHash: tx, topics: [TOPIC.transfer, pad32(from), pad32(to)], data: words(v) })
+  const neg = (v) => 2n ** 256n - v
+  const at = hex(Math.floor(Date.now() / 1000))
+  const i = { trades: [], lastTradeAt: null }
+  const [b, s] = poolTrades(i, [
+    { transactionHash: '0x1', blockNumber: '0x2', logIndex: '0x0', blockTimestamp: at, topics: [TOPIC.swap, '0x', pad32(R)], data: words(neg(48_015_000_000_000_000n), 100n) },
+    { transactionHash: '0x1', topics: [TOPIC.fee, '0x'], data: words(0n, 495_000_000_000_000n, 990_000_000_000_000n) },
+    { transactionHash: '0x2', blockNumber: '0x3', logIndex: '0x0', blockTimestamp: at, topics: [TOPIC.swap, '0x', pad32(R)], data: words(10n ** 18n, neg(50n)) },
+    { transactionHash: '0x2', topics: [TOPIC.fee, '0x'], data: words(0n, 10n ** 16n, 2n * 10n ** 16n) },
+  ], [xfer('0x1', PM, R, 100n), xfer('0x1', R, U2, 1n), xfer('0x1', R, R2, 99n), xfer('0x1', R2, U, 99n), xfer('0x2', U, R, 50n), xfer('0x2', R, PM, 50n)])
+  assert(b.buy && b.trader === U && b.quote === 49_500_000_000_000_000n && feeBps(b) === 200 && b.amount === 100n, 'instant buy')
+  assert(!s.buy && s.trader === U && s.quote === 97n * 10n ** 16n && s.gross === 10n ** 18n && feeBps(s) === 200, 'instant sell')
+  assert(traderOf([], true, 1n) === null, 'no transfers')
+  // A batch of the follow loop: a pool opened in it is found before its launch is linked; only the pool manager's
+  // swaps and the hook's fees of a linked pool make trades; the pool price makes the market cap.
+  const sqrtOf = (tokensPerEth) => BigInt(Math.round(Math.sqrt(tokensPerEth) * 2 ** 96))
+  assert(Math.abs(poolCapEth(10n ** 27n, sqrtOf(1.5e8)) - 1e9 / 1.5e8) < 1e-6, 'instant market cap')
+  const [P, Q, T] = ['0x' + '1'.repeat(64), '0x' + '2'.repeat(64), '0x' + 'e'.repeat(40)]
+  const init = { address: PM, topics: [TOPIC.init, P, pad32(ZERO), pad32(T)], data: words(0n, 200n, BigInt(HOOK)) }
+  const swapP = { address: PM, transactionHash: '0x3', blockNumber: '0x4', logIndex: '0x1', blockTimestamp: at, topics: [TOPIC.swap, P, pad32(R)], data: words(neg(10n ** 16n), 5n, sqrtOf(1e8)) }
+  const feeP = { address: HOOK, transactionHash: '0x3', topics: [TOPIC.fee, P], data: words(0n, 10n ** 14n, 2n * 10n ** 14n) }
+  assert(swappedInstants([init, swapP, { ...swapP, topics: [TOPIC.swap, Q, pad32(R)] }]).join() === T, 'instant pools that swapped')
+  const inst = { address: T, trades: [], pool: null, sqrtBlock: 0 }
+  link(inst, { ...init, blockNumber: '0x2', data: words(0n, 200n, BigInt(HOOK), sqrtOf(1.5e8)) })
+  assert(inst.pool === P && inst.sqrt === sqrtOf(1.5e8) && inst.sqrtBlock === 2, 'opening price of a pool')
+  const xs = instantTrades([swapP, feeP, { ...swapP, topics: [TOPIC.swap, Q, pad32(R)] }, { ...feeP, address: R }],
+    [{ address: T, transactionHash: '0x3', topics: [TOPIC.transfer, pad32(PM), pad32(U)], data: words(5n) }])
+  assert(xs.length === 1 && xs[0].trader === U && xs[0].quote === 10n ** 16n + 3n * 10n ** 14n && xs[0].sqrt === sqrtOf(1e8), 'instant trades of a batch')
+  instantPools.delete(P)
   console.log(process.exitCode ? 'selftest FAILED' : 'selftest passed')
 }
 
@@ -882,7 +1163,7 @@ if (process.argv.includes('--selftest')) {
   createServer(async (req, res) => {
     const u = new URL(req.url ?? '/', 'http://localhost')
     const m = req.method === 'GET' && ready && u.pathname.toLowerCase().match(/^\/logo\/(0x[0-9a-f]{40})$/)
-    const t = m && tokens.get(m[1])
+    const t = m && (tokens.get(m[1]) ?? instants.get(m[1]))
     const file = t && shown(t) && (await logo(t).catch(() => null))
     if (file) {
       res.writeHead(200, {
@@ -917,7 +1198,11 @@ if (process.argv.includes('--selftest')) {
   await pickPools()
   await sampleGas().catch(() => {})
   ready = true
-  console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${tokens.size} launches, ${trades.length} trades, ${pools.length} ETH pools (${candidates.size} candidates), ${ethSwaps.length} ETH swaps, ETH $${ethUsd.toFixed(2)}`)
+  console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${tokens.size} launches, ${instants.size} instant launches (${instantPools.size} pools), ${trades.length} trades, ${pools.length} ETH pools (${candidates.size} candidates), ${ethSwaps.length} ETH swaps, ETH $${ethUsd.toFixed(2)}`)
+  // The instant launches of the last 3 days get their names in the follow loop's first rounds, and their trades of
+  // the last 24 h in the background.
+  for (const t of instants.values()) if (t.launchedAt >= Date.now() - LAUNCH_DAYS * 24 * HOUR) stale.add(t)
+  backfillInstants(head).catch((e) => console.error(new Date().toISOString(), 'instant backfill:', e.message))
   setInterval(prune, 60_000)
   setInterval(() => minute().catch((e) => console.error(new Date().toISOString(), 'minute:', e.message)), 60_000)
   follow()

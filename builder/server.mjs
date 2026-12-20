@@ -5,6 +5,10 @@
 //   GET  /api/tools                       ->  every built tool's metadata, newest first
 //   GET  /api/tools/<slug>                ->  { meta, source, bundle }
 //   GET  /api/health                      ->  { ok, tools }
+//   GET  /api/holder/message?address=&origin=  ->  { message }   the sign-in text for the wallet to sign
+//   POST /api/holder { message, signature }    ->  { address, tokens, need, holder, cap, pass }
+//   GET  /api/holder?pass=                     ->  { address, tokens, need, holder, cap }   (holder.mjs)
+// A build that carries a holder's pass (body.pass) runs on the bigger model, 50 a day per wallet.
 // node server.mjs [--port 5300] [--public]
 //
 // --public is the production mode, behind a Cloudflare Tunnel. Builds bill the API key in the environment instead
@@ -20,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { build } from './build.mjs'
 import { bundle } from './bundle.mjs'
+import { HOLD_MIN, balanceOf, passFor, passKey, readPass, signInMessage, verifySignIn, whole } from './holder.mjs'
 
 const { values: opt } = parseArgs({ options: { port: { type: 'string', default: '5300' }, public: { type: 'boolean', default: false } } })
 const PUBLIC = opt.public
@@ -43,10 +48,13 @@ const ROOT = HERE + (PUBLIC ? 'data/public/' : 'data/')
 const DATA = ROOT + 'tools/'
 const HOUSE = new Set(readdirSync(HERE + '../site/src/tools/seed').map((f) => f.replace(/\.ts$/, '')))
 const DAILY_CAP = PUBLIC ? 10 : 30 // builds a day per address
+const HOLDER_CAP = 50 // builds a day per holder wallet, on the bigger model
+const HOLDER_MODEL = 'sonnet'
 const MAX_RUNNING = 3
 const MAX_WAITING = 6 // past this many in line, a build is turned away (about a minute and a half of waiting)
 
 mkdirSync(DATA, { recursive: true })
+passKey(ROOT + 'holder.key')
 const tools = new Map(readdirSync(DATA).filter((f) => f.endsWith('.json')).map((f) => {
   const t = JSON.parse(readFileSync(DATA + f, 'utf8'))
   return [t.meta.slug, t]
@@ -95,9 +103,12 @@ async function botCheck(token, ip) {
   }
 }
 
+// The site's own origins (in dev: any local port).
+const originOk = (origin) => (PUBLIC ? ORIGINS.has(origin) : /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin))
+
 function cors(req, res) {
   const origin = req.headers.origin ?? ''
-  if (PUBLIC ? ORIGINS.has(origin) : /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+  if (originOk(origin)) {
     res.setHeader('access-control-allow-origin', origin)
     res.setHeader('vary', 'origin')
     res.setHeader('access-control-allow-methods', 'GET, POST')
@@ -135,8 +146,20 @@ async function handleBuild(req, res, body) {
     send('done', { phase: 'live', slug: same.meta.slug, ms: same.buildMs, tool: summary(same) })
     return res.end()
   }
-  const key = `${ip}|${day()}`
-  if ((used.get(key) ?? 0) >= DAILY_CAP || (PUBLIC && today().usd >= DAILY_USD)) {
+  // A holder's pass moves the build onto the wallet's own count and the bigger model, while the wallet still holds.
+  // A build on the bigger model costs ~24x a free one ($0.11 against $0.005, measured 20 Dec), so holders get it while
+  // the day's spend is under half the budget; past that their builds run on the free model and the other half stays
+  // with free builds. Known limit: one shared budget; give holders their own if they ever use half of it.
+  let holder = null
+  const passed = readPass(body.pass)
+  if (passed) {
+    try {
+      if ((await balanceOf(passed)) >= HOLD_MIN) holder = passed
+    } catch {}
+  }
+  const big = !!holder && today().usd < DAILY_USD / 2
+  const key = holder ? `w:${holder}|${day()}` : `${ip}|${day()}`
+  if ((used.get(key) ?? 0) >= (holder ? HOLDER_CAP : DAILY_CAP) || (PUBLIC && today().usd >= DAILY_USD)) {
     send('done', { phase: 'limit', resetsAt: nextMidnight() })
     return res.end()
   }
@@ -162,7 +185,10 @@ async function handleBuild(req, res, body) {
   try {
     stage('reading', `“${sentence}”`)
     const token = input ? { address: input, symbol: 'the token' } : undefined
-    const r = await build(sentence, { id: `${PUBLIC ? 'p' : 'b'}${t0}-${++seq}`, token, secs: 10, first: 8, key: PUBLIC, onStage: stage })
+    const onStage = big ? (st, text, ms) => stage(st, text === 'Writing the tool.' ? 'Writing the tool on the bigger model.' : text, ms) : stage
+    const r = await build(sentence, {
+      id: `${PUBLIC ? 'p' : 'b'}${t0}-${++seq}`, token, secs: 10, first: 8, key: PUBLIC, onStage, ...(big ? { model: HOLDER_MODEL } : {}),
+    })
     addSpend(r.cost)
     // The API's own walls (out of credit, past the key's spend limit) read as today's free builds being used up.
     const wall = r.attempts.at(-1)?.fails?.[0] ?? ''
@@ -185,7 +211,7 @@ async function handleBuild(req, res, body) {
     const meta = { ...r.meta, slug, file: `src/tools/built/${slug}.ts`, author: '0x0' }
     const tool = {
       meta, source, bundle: await bundle(r.file), sentence, input, createdAt: Date.now(), buildMs: Date.now() - t0,
-      tries: r.tries, cost: r.cost, model: r.attempts.at(-1).models?.[0], effort: r.effort,
+      tries: r.tries, cost: r.cost, model: r.attempts.at(-1).models?.find((m) => m.includes(r.model)) ?? r.attempts.at(-1).models?.[0], effort: r.effort, ...(holder ? { holder: true } : {}),
     }
     writeFileSync(DATA + slug + '.json', JSON.stringify(tool))
     tools.set(slug, tool)
@@ -200,13 +226,67 @@ async function handleBuild(req, res, body) {
   }
 }
 
+// A JSON body of at most 4 kB, or null after answering the error.
+async function readBody(req, res) {
+  let raw = ''
+  for await (const chunk of req) {
+    raw += chunk
+    if (raw.length > 4_000) return json(res, 413, { error: 'too long' }), null
+  }
+  try {
+    const body = JSON.parse(raw)
+    if (body && typeof body === 'object') return body
+  } catch {}
+  return json(res, 400, { error: 'bad json' }), null
+}
+
+// What a wallet holds and gets. Fails as 503 when the chain does not answer.
+async function holderStatus(res, address, extra = {}) {
+  let tokens
+  try {
+    tokens = await balanceOf(address)
+  } catch {
+    return json(res, 503, { error: 'Robinhood Chain did not answer. Try again in a minute.' })
+  }
+  const holder = tokens >= HOLD_MIN
+  json(res, 200, { address, tokens: whole(tokens), need: whole(HOLD_MIN), holder, cap: holder ? HOLDER_CAP : DAILY_CAP, ...extra })
+}
+
+// Sign-in calls per visitor per hour: each one reads the chain.
+function holderLimited(req, res) {
+  const key = `h:${clientIp(req)}|${new Date().toISOString().slice(0, 13)}`
+  const n = (used.get(key) ?? 0) + 1
+  used.set(key, n)
+  if (n > 60) return json(res, 429, { error: 'Too many sign-ins from here. Try again in an hour.' }), true
+  return false
+}
+
 createServer(async (req, res) => {
   cors(req, res)
   const url = new URL(req.url, 'http://x')
   if (req.method === 'OPTIONS') return res.writeHead(204).end()
   if (req.method === 'GET' && url.pathname === '/') {
-    const routes = ['GET /api/health', 'GET /api/tools', 'GET /api/tools/<slug>', 'POST /api/build']
+    const routes = ['GET /api/health', 'GET /api/tools', 'GET /api/tools/<slug>', 'POST /api/build', 'GET /api/holder/message', 'POST /api/holder', 'GET /api/holder']
     return json(res, 200, { name: 'Argyro build server', site: 'https://argyro.io', routes })
+  }
+  if (url.pathname === '/api/holder/message' && req.method === 'GET') {
+    if (holderLimited(req, res)) return
+    const origin = url.searchParams.get('origin') ?? ''
+    const message = originOk(origin) ? signInMessage(url.searchParams.get('address') ?? '', origin) : null
+    return message ? json(res, 200, { message }) : json(res, 400, { error: 'bad address or origin' })
+  }
+  if (url.pathname === '/api/holder' && req.method === 'POST') {
+    if (holderLimited(req, res)) return
+    const body = await readBody(req, res)
+    if (!body) return
+    const v = verifySignIn(body.message, body.signature, originOk)
+    if (v.error) return json(res, 400, { error: v.error })
+    return holderStatus(res, v.address, { pass: passFor(v.address) })
+  }
+  if (url.pathname === '/api/holder' && req.method === 'GET') {
+    if (holderLimited(req, res)) return
+    const address = readPass(url.searchParams.get('pass'))
+    return address ? holderStatus(res, address) : json(res, 401, { error: 'Sign in again.' })
   }
   if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true, tools: tools.size })
   if (req.method === 'GET' && url.pathname === '/api/tools') {
@@ -218,18 +298,8 @@ createServer(async (req, res) => {
     return t ? json(res, 200, { meta: summary(t), source: t.source, bundle: t.bundle }) : json(res, 404, { error: 'no such tool' })
   }
   if (req.method === 'POST' && url.pathname === '/api/build') {
-    let raw = ''
-    for await (const chunk of req) {
-      raw += chunk
-      if (raw.length > 4_000) return json(res, 413, { error: 'too long' })
-    }
-    let body = {}
-    try {
-      body = JSON.parse(raw)
-    } catch {
-      return json(res, 400, { error: 'bad json' })
-    }
-    return handleBuild(req, res, body)
+    const body = await readBody(req, res)
+    return body && handleBuild(req, res, body)
   }
   json(res, 404, { error: 'not found' })
 }).listen(Number(opt.port), '127.0.0.1', () =>

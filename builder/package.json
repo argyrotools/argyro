@@ -1,0 +1,10 @@
+{
+  "name": "argyro-builder",
+  "private": true,
+  "type": "module",
+  "description": "The build server: one sentence in, a live tool out. Holder sign-in checks need the two noble libraries.",
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0"
+  }
+}

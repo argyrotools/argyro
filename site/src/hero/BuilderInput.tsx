@@ -9,6 +9,7 @@ import { useTool } from '../tools/runtime.ts'
 import { searchShelf } from '../tools/shelf.ts'
 import { fill, fmtCadence, isAddress } from '../ui/format.ts'
 import { Icon } from '../ui/icons.tsx'
+import { savedHold } from './HoldBar.tsx'
 import { EASE_OUT, reducedMotion } from './opening.ts'
 import { botToken } from './turnstile.ts'
 
@@ -86,7 +87,8 @@ export function BuilderInput({ variant, onPhase, start, chips }: BuilderInputPro
     try {
       const input = sentence.match(/0x[0-9a-fA-F]{40}/)?.[0]
       const res = await fetch(BUILD_API + '/api/build', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sentence, input, token }), signal: ctl.signal,
+        // A holder's pass (HoldBar) moves the build onto the wallet's own 50 a day and the bigger model.
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sentence, input, token, pass: savedHold()?.pass }), signal: ctl.signal,
       })
       if (!res.ok || !res.body) throw new Error('build server ' + res.status)
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -252,7 +254,7 @@ export function BuilderInput({ variant, onPhase, start, chips }: BuilderInputPro
       result = <p className="hero-result-line">{phase.reason || HERO.result.failed}</p>
       break
     case 'limit':
-      result = <p className="hero-result-line">{HERO.result.limit}</p>
+      result = <p className="hero-result-line">{savedHold()?.holder ? HERO.result.limitHolder : HERO.result.limit}</p>
       break
     case 'idle':
       break

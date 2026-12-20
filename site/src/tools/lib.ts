@@ -87,6 +87,11 @@ export const link = {
   rhAddress: (a: string) => RH + 'address/' + a,
   rhToken: (a: string) => RH + 'token/' + a,
   chart: (a: string) => 'https://dexscreener.com/robinhood/' + a, // DexScreener's id for Robinhood Chain
+  // The same page as an embed: chart and trades, no info panel. A token address opens its busiest pair.
+  chartEmbed: (a: string) =>
+    'https://dexscreener.com/robinhood/' + a + '?embed=1&loadChartSettings=0&chartLeftToolbar=0&chartDefaultOnMobile=1&theme=dark&chartTheme=dark&info=0&trades=1&interval=15',
+  buy: (a: string) => 'https://app.uniswap.org/swap?chain=robinhood&outputCurrency=' + a,
+  pons: (a: string) => 'https://ponsfamily.com/launchpad/' + a, // the token's page on Pons, where it launched
   check: (a: string) => '/t/launch-check?token=' + a,
 }
 
@@ -121,11 +126,12 @@ export interface LaunchCard {
   traders1h: number // wallets that bought or sold in the last hour
   buyers1h: number // wallets that bought in the last hour
   volume1hUsd: number
-  marketCapUsd: number | null // null once graduated (the price then lives in the pool)
+  marketCapUsd: number | null // a curve launch's: null once graduated (the price then lives in the pool); an instant launch's: from its pool price
   volume24hUsd: number
   creatorFees24hUsd: number // the creator's own fee on every trade of the last 24 h, read off each trade
   creatorFeeBps: number | null // the launch's creator fee, from its latest trade (100 = 1%)
   graduation: { stage: 'new' | 'graduating' | 'graduated'; progressBps: number; graduatedAt: number | null }
+  instant: boolean // opened straight into its own pool, no curve: graduation reads 'graduated' with graduatedAt null
 }
 export interface CardPage {
   tokens: LaunchCard[]

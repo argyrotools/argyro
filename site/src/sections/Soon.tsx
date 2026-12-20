@@ -4,8 +4,9 @@ import { SOON as COPY } from '../content/copy.ts'
 import { Icon } from '../ui/icons.tsx'
 import './sections.css'
 
-// Where each Live item works on this site today, in the order of SOON.items. The second one is the home's builder.
-const PROOF = ['/tools', '/', '/t/launch-race', '/feed', '/t/launch-flow', '/']
+// Where each Live item works on this site today, in the order of SOON.items. The second one is the home's builder;
+// the last, the holder sign-in under it.
+const PROOF = ['/tools', '/', '/t/launch-race', '/feed', '/t/launch-flow', '/', '/']
 
 // The release train: Live first (each one a link to where it works now), then Soon. 2 columns of 8 at 1280+.
 export default function Soon() {

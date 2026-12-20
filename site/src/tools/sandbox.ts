@@ -1,7 +1,7 @@
 import type { Dir, Reading, ToolDef, ToolEvent, ToolMeta } from '../contracts.ts'
 import { HttpError } from '../data/launchpad.ts'
 import { LAUNCH_API } from '../data/sources.ts'
-import { closestToGraduating } from './lib.ts'
+import { closestToGraduating, hooks } from './lib.ts'
 
 // Runs a built tool (one written from someone's sentence) in a sandbox: an opaque-origin iframe (public/sandbox.html)
 // starts a worker with no network, no DOM and no wallet, and the worker reaches data only through this page's kit
@@ -52,7 +52,7 @@ function cleaner(images: Set<string>) {
       series: list(r.series, 5_000, (p) => ({ t: num(p.t), v: num(p.v) })),
       zero: r.zero === true,
       ring: ring ? { value: num(ring.value), max: num(ring.max), second: second ? { value: num(second.value), max: num(second.max) } : undefined } : undefined,
-      bars: list(r.bars, 24, (b) => ({ label: str(b.label, 24), value: num(b.value), display: str(b.display, 24), logo: logo(b.logo), dir: dir(b.dir), href: href(b.href) })),
+      bars: list(r.bars, 24, (b) => ({ label: str(b.label, 32), value: num(b.value), display: str(b.display, 24), logo: logo(b.logo), dir: dir(b.dir), href: href(b.href) })),
       stack: list(r.stack, 12, (s) => ({ label: str(s.label, 24), pct: num(s.pct) })),
       band: band ? { left: num(band.left), right: num(band.right), leftLabel: str(band.leftLabel, 24), rightLabel: str(band.rightLabel, 24) } : undefined,
       columns: list(r.columns, 8, (c) => str(c, 32)),
@@ -131,7 +131,13 @@ export function sandboxedTool(meta: ToolMeta, code: string): ToolDef {
               if (m.kind === 'get') collectImages(data, images)
               port.postMessage({ t: 'res', id: m.id, ok: true, data })
             },
-            (err: unknown) => port.postMessage({ t: 'res', id: m.id, ok: false, error: { message: String((err as Error)?.message ?? err), status: err instanceof HttpError ? err.status : undefined } }),
+            (err: unknown) => {
+              const status = err instanceof HttpError ? err.status : undefined
+              // The tool's poll() stops on a 404 inside its worker, where the page's hooks cannot hear it: a 404 on the
+              // token this run was given shows "No launch at that address", as it does for the seed tools.
+              if (m.kind === 'get' && status === 404 && ctx.input && String(a[0]).toLowerCase().includes(ctx.input.toLowerCase())) hooks.get(ctx)?.notFound()
+              port.postMessage({ t: 'res', id: m.id, ok: false, error: { message: String((err as Error)?.message ?? err), status } })
+            },
           )
         } else if (m.t === 'set') {
           const now = Date.now()

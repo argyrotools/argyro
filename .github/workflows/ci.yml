@@ -31,6 +31,11 @@ jobs:
         run: node scripts/check-shelf.mjs
       - name: Indexer self-test
         run: node indexer/index.mjs --selftest
+      - name: Install builder
+        working-directory: builder
+        run: npm ci
+      - name: Holder sign-in self-test
+        run: node builder/holder.mjs
       - name: Sandbox escapes
         run: node builder/guard-check.mjs
       - name: Build prompt is current

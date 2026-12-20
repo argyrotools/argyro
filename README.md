@@ -18,7 +18,8 @@
 
 Argyro turns one sentence into a small live tool for Robinhood Chain. Ask what you want to watch. In about 30
 seconds a model writes the tool, a type check and a sandboxed live run test it, and it opens on its own page with
-real numbers that keep updating. It is free and runs in your browser, with no wallet to connect.
+real numbers that keep updating. It is free and runs in your browser, with no wallet to connect. A wallet holding
+1,000,000 $ARGYRO can sign one message, never a transaction, for 50 builds a day on a bigger model instead of 10.
 
 <p align="center">
   <img src="docs/assets/film.webp" alt="A question typed into Argyro, its real run log, and the live tool it became" width="100%">
@@ -129,6 +130,9 @@ Tools are code written by a model, so the data kit is the only thing they can re
   if one gets through.
 - In production every build needs a Turnstile pass and a daily budget caps the spend. Browsers may call the build
   server only from the site's own origins.
+- The only thing the site ever asks a wallet to sign is the optional holder sign-in: a plain-text message the build
+  server writes (EIP-4361, a one-time nonce that expires in 10 minutes), never a transaction. The server recovers the
+  signer and reads its $ARGYRO balance again at every build ([`holder.mjs`](builder/holder.mjs)).
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -138,7 +142,7 @@ You need Node 25 or later, for the network permission the live test uses. Buildi
 signed in.
 
 ```sh
-cd site && npm ci && cd ..
+cd site && npm ci && cd ../builder && npm ci && cd ..
 
 # then, each in its own terminal:
 node indexer/index.mjs     # the read API on http://127.0.0.1:5301 (backfills in about a minute)
@@ -166,6 +170,9 @@ cd site && npm run build && node scripts/check-shelf.mjs && cd ..
 
 # the indexer's decoders and input checks
 node indexer/index.mjs --selftest
+
+# the holder sign-in: signatures, replays, edited messages, other origins and passes
+node builder/holder.mjs
 
 # every known sandbox escape is caught (no model calls)
 node builder/guard-check.mjs

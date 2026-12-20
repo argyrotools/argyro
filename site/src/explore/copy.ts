@@ -70,7 +70,7 @@ export const EX_HOW: PageCopy = {
 export const EX_TOKEN: PageCopy = {
   title: 'Argyro: $ARGYRO',
   h1: ['$ARGYRO,', 'the token of the tool agent.'],
-  lead: 'It lives on Robinhood\u00a0Chain. Holding it will raise how many tools you can build each day, and burning it will keep a tool awake around the clock.',
+  lead: 'It lives on Robinhood\u00a0Chain. Holding 1,000,000 raises your builds from 10 to 50 a day, on the bigger model. Burning it will keep a tool awake around the clock.',
   primary: { label: 'See what’s coming', href: '#soon' },
   secondary: { label: 'Questions', href: '/how#faq' },
   band: 'Robinhood\u00a0Chain tools, live',

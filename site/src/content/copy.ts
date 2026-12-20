@@ -44,9 +44,26 @@ export const HERO = {
     },
     built: 'Built in {secs}\u00a0s. {name} is live and updates {cadence}.',
     failed: 'That one did not build. Try one question per sentence, or open a tool from the shelf.',
-    limit: 'Free builds are used up for today. They come back at 00:00 UTC.',
+    limit: 'Free builds are used up for today. They come back at 00:00 UTC. Holders of 1,000,000 $ARGYRO get 50 a day.',
+    limitHolder: 'Today’s builds are used up. They come back at 00:00 UTC.',
     botFailed: 'The browser check did not pass. Reload the page and try again.',
   },
+} as const
+
+// Holder sign-in, under the home's builder (hero/HoldBar.tsx). The numbers match builder/server.mjs and holder.mjs:
+// 10 free builds a day, 50 for a wallet holding 1,000,000 $ARGYRO, on the bigger model.
+export const HOLD = {
+  idle: 'Free: 10 builds a day. Hold 1,000,000 $ARGYRO for 50 a day on the bigger model.',
+  signIn: 'Sign in with wallet',
+  asking: 'Check your wallet. It is a sign-in message: no gas, nothing to approve.',
+  holder: 'Holder {short}: {cap} builds a day on the bigger model.',
+  short: '{short} holds {tokens} $ARGYRO. Hold {need} for 50 builds a day.',
+  buy: 'Buy on Pons',
+  again: 'Check again',
+  signOut: 'Sign out',
+  noWallet: 'No wallet in this browser. Open argyro.io in your wallet app, or add a wallet extension.',
+  failed: 'The sign-in did not go through. Try again.',
+  retry: 'Try again',
 } as const
 
 // Cadence words for "{cadence}": pick by cadenceMs.
@@ -55,6 +72,7 @@ export const CADENCE = {
   second: 'every second',
   seconds: 'every {n}\u00a0s',
   minute: 'every minute',
+  minutes: 'every {n}\u00a0min',
   hour: 'every hour',
 } as const
 
@@ -198,7 +216,7 @@ export const SOURCE = {
 export const TOKEN = {
   id: 'token',
   title: '$ARGYRO',
-  sub: 'The token of the tool agent, on Robinhood\u00a0Chain.',
+  sub: 'The token of the tool agent, on Robinhood\u00a0Chain. Holding 1,000,000 raises your builds from 10 to 50 a day, on the bigger model.',
   stats: { holders: 'Holders', top10: 'Top 10 hold', contract: 'Contract' },
   copy: 'Copy address',
   copied: 'Address copied',
@@ -206,6 +224,21 @@ export const TOKEN = {
   chart: 'Chart on DexScreener',
   explorer: 'View on the explorer',
   legal: '$ARGYRO is a token, not an investment, and can lose all of its value. It is not offered to US persons.',
+  chain: 'Robinhood\u00a0Chain',
+  buy: 'Buy $ARGYRO on Uniswap',
+  buyPons: 'Buy on Pons',
+  dex: 'DexScreener',
+  scan: 'Blockscout',
+  github: 'GitHub',
+  chartTitle: 'Chart and trades',
+  chartSub: 'The price, every trade and the holders, live from DexScreener.',
+  chartFrame: '$ARGYRO chart and trades on DexScreener',
+  safeTitle: 'Before you buy',
+  safe: [
+    'Check the address character by character. Copies with the same name appear after every launch.',
+    'We post the address only here and on @ArgyroTools. We never DM an address or ask for a wallet’s keys.',
+    'You don’t need $ARGYRO to use Argyro. Every live tool is free and needs no wallet.',
+  ],
 } as const
 
 export const SOON = {
@@ -227,7 +260,7 @@ export const SOON = {
     { status: 'soon', text: 'Paste a wallet and get tools about your own positions.' },
     { status: 'soon', text: 'Alerts: a tool pings your phone when its rule hits.' },
     { status: 'soon', text: 'Nightly checks that repair broken tools, with a public log.' },
-    { status: 'soon', text: 'Hold $ARGYRO for more builds a day.' },
+    { status: 'live', text: 'Hold $ARGYRO for more builds a day.' },
     { status: 'soon', text: 'Keep a tool awake around the clock by burning $ARGYRO.' },
     { status: 'soon', text: 'Every published tool committed to a public repo.' },
     { status: 'soon', text: 'A live card for each tool when you share it on X.' },
@@ -249,7 +282,7 @@ export const FAQ = {
     },
     {
       q: 'Is it free? Do I need a wallet?',
-      a: 'It is free. No wallet, no sign-up, no install. Tools run in your browser on public data.',
+      a: 'It is free: 10 builds a day with no wallet, no sign-up and no install. Tools run in your browser on public data. A wallet holding 1,000,000 $ARGYRO can sign in for 50 builds a day on the bigger model.',
     },
     {
       q: 'Where does the data come from?',
@@ -257,7 +290,7 @@ export const FAQ = {
     },
     {
       q: 'Can a tool touch my wallet?',
-      a: 'No. Tools only read market data. They never connect a wallet, never ask for a signature and never move funds.',
+      a: 'No. Tools only read market data. They never connect a wallet, never ask for a signature and never move funds. The one signature on this site is the holder sign-in under the builder, and you choose it: a message, not a transaction, with no gas and nothing to approve.',
     },
     {
       q: 'What happens when I ask for something new?',
@@ -267,7 +300,7 @@ export const FAQ = {
     },
     {
       q: 'What is $ARGYRO for?',
-      a: 'Holding it will raise how many tools you can build each day, and burning it will keep a tool awake around the clock. Both are on the soon board. $ARGYRO is a token, not an investment, and can lose all of its value. It is not offered to US persons.',
+      a: 'Holding 1,000,000 $ARGYRO raises your builds from 10 to 50 a day, on the bigger model: sign in with your wallet under the builder. Burning it to keep a tool awake around the clock is on the soon board. $ARGYRO is a token, not an investment, and can lose all of its value. It is not offered to US persons.',
     },
     {
       q: 'Is the code open?',
@@ -288,7 +321,9 @@ export const FOOTER = {
 
 // Real releases only, newest first, dates in UTC (YYYY-MM-DD). Empty until the first release; empty = the feed page
 // hides its changelog block (never a placeholder entry).
-export const CHANGELOG: { date: string; text: string }[] = []
+export const CHANGELOG: { date: string; text: string }[] = [
+  { date: '2026-12-20', text: 'Holders build more: a wallet holding 1,000,000 $ARGYRO signs in once (no gas, nothing to approve) and gets 50 builds a day on the bigger model. Free stays at 10.' },
+]
 
 // ---------- The home: one screen, four chapters ----------
 // Headlines carry ONE accent phrase: lead + accent (magenta) + tail. {n} = the number of tools on the shelf.

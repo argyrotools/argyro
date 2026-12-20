@@ -802,3 +802,60 @@
     flex: none;
   }
 }
+
+/* ---------- Holder sign-in, under the home's builder (HoldBar) ---------- */
+
+.hold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-12);
+  max-width: var(--hero-input-w);
+  margin-top: var(--sp-16);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  color: var(--text-3);
+}
+
+.hold[data-state='holder'] {
+  color: var(--text-2);
+}
+
+/* Inline with the words, so on a phone it wraps with them instead of sitting alone on a line. */
+.hold-line .bead {
+  display: inline-block;
+  margin: 0 8px 1px 0;
+  vertical-align: middle;
+}
+
+.hold-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: var(--w-ui);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.hold-action svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.hold-action:hover svg {
+  transform: translateX(2px);
+}
+
+.hold-quiet {
+  color: var(--text-3);
+  font-weight: inherit;
+}
+
+.hold-quiet:hover {
+  color: var(--text-2);
+}

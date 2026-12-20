@@ -83,7 +83,7 @@ const dirs = new Map(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([k, .
 const add = (k, ...v) => dirs.set(k, [...new Set([...(dirs.get(k) ?? []), ...v.filter(Boolean)])])
 add('connect-src', data, build)
 add('img-src', data) // launch logos the indexer keeps (already https:, named for the record)
-add('frame-src', sandbox, open && TURNSTILE)
+add('frame-src', sandbox, open && TURNSTILE, token && 'https://dexscreener.com') // the token's chart and trades
 add('script-src', open && TURNSTILE)
 const policy = [...dirs].map(([k, v]) => [k, ...v].join(' ')).join('; ')
 writeFileSync(headersFile, headers.replace(csp, policy))
